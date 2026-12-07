@@ -23,6 +23,7 @@ export interface UiHandlers {
   live(on: boolean): void;
   names(on: boolean): void;
   tutorial(): void;
+  menu(): void;
 }
 
 export class Ui {
@@ -38,6 +39,7 @@ export class Ui {
   private burst = 0;
   private idleSince = 0;
   private lastTiles = '';
+  about: () => void = () => {};
 
   constructor(meta: Meta, private readonly on: UiHandlers) {
     this.views = Object.entries(meta.views).filter(([k]) => k !== 'sidequest');
@@ -58,6 +60,7 @@ export class Ui {
     new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', `${bar.offsetHeight}px`)).observe(bar);
     $('#bar-go').onclick = () => { on.bar(); this.closePlaces(); };
     $('#tut-btn').onclick = () => on.tutorial();
+    $('#menu-btn').onclick = (e) => { on.menu(); if (e.detail) (e.currentTarget as HTMLElement).blur(); };
     const toggle = $('#places-toggle'), panel = $('#places-panel'), search = $<HTMLInputElement>('#places-search');
     toggle.onclick = () => {
       panel.hidden = !panel.hidden;
@@ -80,6 +83,7 @@ export class Ui {
     });
     const about = $<HTMLDialogElement>('#about');
     $('#about-btn').onclick = () => about.showModal();
+    this.about = () => about.showModal();
     about.onclick = (e) => { if (e.target === about) about.close(); };
     $('#about-close').onclick = () => about.close();
     void appVersion().then((v) => { $('#version').textContent = `v${v}`; });
@@ -129,6 +133,7 @@ export class Ui {
     $('#about-btn').setAttribute('aria-label', t.about);
     $('#tut-btn').setAttribute('aria-label', t.tutAgain);
     $('#tut-btn').title = t.tutAgain;
+    for (const [id, label] of [['#menu-btn', t.menu], ['#vr-btn', t.vrEnter]] as const) { $(id).setAttribute('aria-label', label); $(id).title = label; }
     this.names.setAttribute('aria-label', t.names);
     document.title = `${t.title} ${t.titleTail}`;
     $('#credits').textContent = t.credits;

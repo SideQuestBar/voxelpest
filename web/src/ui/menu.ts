@@ -1,8 +1,10 @@
-// The menu over the map, made for a controller: its Menu button opens and closes it (in the desktop app Esc opens it
-// too), the D-pad or the left stick moves (held, it repeats), A or ▶ opens and chooses, B or ◀ goes back, LB / RB jump
-// down a long list. Places and Time & weather are submenus; then SideQuest Bar, the help box, and full screen (the
-// website's where its button shows, else the desktop app's, with Quit: ui/desktop.ts). Mouse, touch and keys work on it
-// as well, and the focused item is lit whatever moved the focus.
+// The menu over the map: the ☰ button at the top right opens it, as does a controller's Menu button (in the desktop
+// app Esc too). On a phone it is where everything that isn't the map lives: the vehicle or the aircraft, the language,
+// the settings, help and about. Places, Date, time & weather, the vehicle (driving) or aircraft (flying) and Settings
+// are submenus; then SideQuest Bar, the help box, About, VR where a headset is there, and full screen (the website's
+// where its button shows, else the desktop app's, with Quit: ui/desktop.ts).
+// Made for a controller as much as for a finger: the D-pad or the left stick moves (held, it repeats), A or ▶ opens
+// and chooses, B or ◀ goes back, LB / RB jump down a long list; the focused item is lit whatever moved the focus.
 import { track } from '../analytics';
 import { PAD, type Input } from '../controls/input';
 import { onLang, T } from '../i18n';
@@ -10,19 +12,28 @@ import { clamp, esc, h, isTouch } from '../util';
 import { fullscreenAlways, type DesktopHost } from './desktop';
 import type { FullScreen } from './fullscreen';
 
-// a row of Time & weather: its label and value, what ◀ ▶ and A do; `on` draws a switch in place of a value
-export interface MenuRow { label(): string; value?(): string; on?(): boolean; step?(d: number): void; press?(): void }
+// a row of Time & weather or of Settings: its label and value, what ◀ ▶ and A do; `on` draws a switch in place of a
+// value; `show` leaves it out when false
+export interface MenuRow { label(): string; value?(): string; on?(): boolean; step?(d: number): void; press?(): void; show?(): boolean }
+
+// one of a few to pick: the vehicles when driving, the aircraft when flying
+export interface MenuPick { title: string; items: [string, string][]; current: string; choose(key: string): void }
 
 export interface MenuHandlers {
   places(): [string, string][];  // key and name, in the Places list's order
   place(key: string): void;
   bar(): void;
   help(): void;
-  rows: MenuRow[];
+  about(): void;
+  rows: MenuRow[];       // Date, time & weather
+  settings: MenuRow[];
+  pick(): MenuPick | null;
+  // VR: whether a headset is there, whether it is on, and entering or leaving it (false: it didn't start)
+  vr: { supported(): boolean; on(): boolean; toggle(): Promise<boolean> };
   pad(): boolean;
 }
 
-type Page = 'top' | 'places' | 'time';
+type Page = 'top' | 'places' | 'time' | 'settings' | 'pick';
 type Dir = 'u' | 'd' | 'l' | 'r';
 
 // what an Esc closes rather than opening the desktop app's menu
@@ -138,7 +149,7 @@ export class Menu {
 
   private move(k: Dir, repeat: boolean) {
     if (k === 'u' || k === 'd') return this.step(k === 'd' ? 1 : -1, !repeat);
-    const d = k === 'r' ? 1 : -1, b = this.focused(), row = b?.dataset.row ? this.on.rows[+b.dataset.row] : null;
+    const d = k === 'r' ? 1 : -1, b = this.focused(), row = b?.dataset.row ? this.rows()[+b.dataset.row] : null;
     if (row?.step) { row.step(d); this.values(); return; }
     if (repeat) return;
     if (d > 0 && b?.classList.contains('am-sub')) this.choose(b);
@@ -164,24 +175,35 @@ export class Menu {
   }
 
   private choose(b: HTMLElement, d = 0) {
-    const key = b.dataset.key, row = b.dataset.row;
+    const key = b.dataset.key, row = b.dataset.row, pick = b.dataset.pick;
+    if (pick) {
+      this.close();
+      return this.on.pick()?.choose(pick);
+    }
     if (key) {
       this.place = key;
       this.close();
       return this.on.place(key);
     }
     if (row) {
-      const r = this.on.rows[+row];
+      const r = this.rows()[+row];
       if (d) r.step?.(d);
-      else r.press?.();
+      else if (r.press) r.press();
+      else r.step?.(1);
       return this.values();
     }
     const act = b.dataset.act;
-    if (act === 'places' || act === 'time') return this.go(act);
+    if (act === 'places' || act === 'time' || act === 'settings' || act === 'pick') return this.go(act);
     if (act === 'full') return void this.setFull(!this.isFull());
+    if (act === 'vr') {
+      // asked for at once, inside the click: the browser starts VR only then
+      void this.on.vr.toggle().then((ok) => { if (ok) this.close(); else this.note(T().vrRefused); });
+      return;
+    }
     this.close();
     if (act === 'bar') this.on.bar();
     if (act === 'help') this.on.help();
+    if (act === 'about') this.on.about();
     if (act === 'quit') void this.host?.quit();
   }
 
@@ -194,6 +216,9 @@ export class Menu {
     if (this.page === 'top') return this.close();
     this.go('top');
   }
+
+  // the rows of the page that is open
+  private rows() { return this.page === 'settings' ? this.on.settings : this.on.rows; }
 
   private isFull() { return this.host ? this.full : !!this.fs?.on(); }
 
@@ -220,7 +245,7 @@ export class Menu {
   private values() {
     if (!this.open) return;
     for (const b of this.dlg.querySelectorAll<HTMLElement>('[data-row]')) {
-      const r = this.on.rows[+b.dataset.row!], v = b.querySelector('.am-val');
+      const r = this.rows()[+b.dataset.row!], v = b.querySelector('.am-val');
       if (r.on) b.setAttribute('aria-pressed', String(r.on()));
       if (v && r.value && v.textContent !== r.value()) v.textContent = r.value();
     }
@@ -232,26 +257,35 @@ export class Menu {
   private render() {
     const t = T(), p = this.page, kbd = (k: string) => (isTouch() ? '' : `<kbd>${k}</kbd>`), more = `<i class="am-more">${chev(1)}</i>`;
     let head = `${t.title} <em>${t.titleTail}</em>`, list: string, hint = t.menuPad, focus = 0;
+    const pick = this.on.pick();
+    if (p === 'pick' && !pick) return this.go('top');
     if (p === 'top') {
       const full = this.host ? !fullscreenAlways : !!this.fs;
       list = `<button class="am-item" data-act="resume">${t.menuResume}${kbd('Esc')}</button>
         <button class="am-item am-sub" data-act="places">${t.places}${more}</button>
         <button class="am-item am-sub" data-act="time">${t.menuTime}<span class="am-val"></span>${more}</button>
+        ${pick ? `<button class="am-item am-sub" data-act="pick">${esc(pick.title)}<span class="am-val">${esc(pick.items.find(([k]) => k === pick.current)?.[1] ?? '')}</span>${more}</button>` : ''}
+        <button class="am-item am-sub" data-act="settings">${t.settings}${more}</button>
         <button class="am-item" data-act="bar">${t.goBar}</button>
         <button class="am-item" data-act="help">${t.menuHelp}</button>
+        <button class="am-item" data-act="about">${t.about}</button>
+        ${this.on.vr.supported() ? `<button class="am-item" data-act="vr">${this.on.vr.on() ? t.vrExit : t.vrEnter}</button>` : ''}
         ${full ? `<button class="am-item" data-act="full" aria-pressed="false">${t.menuFull}<span class="am-switch" aria-hidden="true"></span>${this.host ? kbd('F11') : ''}</button>` : ''}
         ${this.host ? `<button class="am-item am-quit" data-act="quit">${t.menuQuit}</button>` : ''}`;
       focus = this.at;
     } else {
-      head = `<button class="am-back" aria-label="${t.menuBack}">${chev(-1)}</button>${p === 'places' ? t.places : t.menuTime}`;
+      head = `<button class="am-back" aria-label="${t.menuBack}">${chev(-1)}</button>${p === 'places' ? t.places : p === 'time' ? t.menuTime : p === 'settings' ? t.settings : esc(pick!.title)}`;
       if (p === 'places') {
         const places = this.on.places();
         list = places.map(([k, name]) => `<button class="am-item am-place" data-key="${k}">${esc(name)}</button>`).join('');
         focus = Math.max(0, places.findIndex(([k]) => k === this.place));
+      } else if (p === 'pick') {
+        list = pick!.items.map(([k, name]) => `<button class="am-item am-place" data-pick="${k}"${k === pick!.current ? ' aria-current="true"' : ''}>${esc(name)}</button>`).join('');
+        focus = Math.max(0, pick!.items.findIndex(([k]) => k === pick!.current));
       } else {
-        list = this.on.rows.map((r, i) => `<button class="am-item am-row" data-row="${i}"${r.on ? ' aria-pressed="false"' : ''}>${esc(r.label())}${r.on
+        list = this.rows().map((r, i) => (r.show && !r.show() ? '' : `<button class="am-item am-row" data-row="${i}"${r.on ? ' aria-pressed="false"' : ''}>${esc(r.label())}${r.on
           ? '<span class="am-switch" aria-hidden="true"></span>'
-          : `<span class="am-step">${r.step ? `<i data-d="-1">${chev(-1)}</i>` : ''}<span class="am-val"></span>${r.step ? `<i data-d="1">${chev(1)}</i>` : ''}</span>`}</button>`).join('');
+          : `<span class="am-step">${r.step ? `<i data-d="-1">${chev(-1)}</i>` : ''}<span class="am-val"></span>${r.step ? `<i data-d="1">${chev(1)}</i>` : ''}</span>`}</button>`)).join('');
         hint = t.menuPadRows;
       }
     }

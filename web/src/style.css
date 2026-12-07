@@ -46,8 +46,8 @@ body.pad-cursor, body.pad-cursor * { cursor: none !important; }
 /* touch: the small buttons at the top take taps from a finger's width round them, and no drag starts a page scroll
    on a control (main.ts leaves their touchmove alone: cancelling it could cost iOS the tap) */
 @media (pointer: coarse) {
-  #switches .seg button, #switches #fs-btn { position: relative; }
-  #switches .seg button::after, #switches #fs-btn::after { content: ""; position: absolute; inset: -10px -1px; }
+  #switches .seg button, #switches .tool.square { position: relative; }
+  #switches .seg button::after, #switches .tool.square::after { content: ""; position: absolute; inset: -10px -1px; }
 }
 #top button, #bar button, #places-toggle, #locate, #promo a, #promo button { touch-action: none; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
@@ -116,8 +116,21 @@ body.tiles-loading #status .blocks i { animation: tb-hop .9s ease-in-out infinit
 #fs-btn.on .exit { display: block; }
 /* where the map's data comes from, on two lines: the bar is as wide as its buttons and this */
 #credits { flex: 0 1 auto; width: min(450px, 38vw); min-width: 0; font-size: 11px; line-height: 1.3; opacity: .62; text-wrap: balance; }
-/* full screen, beside the language switch */
-#switches #fs-btn { height: 34px; width: 34px; border-radius: 10px; background: var(--paper); box-shadow: var(--shadow); }
+/* full screen, VR and the menu, beside the language switch */
+#switches .tool.square { height: 34px; width: 34px; border-radius: 10px; background: var(--paper); box-shadow: var(--shadow);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#switches .tool.square svg { width: 16px; height: 16px; }
+#vr-btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+/* the minimap: round, top right under the switches (under the vehicles in drive and fly mode); --mm is the room it
+   takes, for what stands beside it */
+#minimap { position: fixed; z-index: 4; right: calc(var(--gx) + var(--sar)); top: calc(54px + var(--sat)); width: 168px; height: 168px;
+  border-radius: 50%; overflow: hidden; cursor: pointer; background: #2b2e32; box-shadow: var(--shadow); touch-action: none; }
+#minimap canvas { display: block; width: 100%; height: 100%; }
+body[data-mode="drive"] #minimap, body[data-mode="fly"] #minimap { top: calc(96px + var(--sat)); }
+body.has-minimap { --mm: 176px; }
+body.noui #minimap { display: none; }
+body.no-speed #hud { display: none; }
+body.in-app #fs-btn { display: none !important; }
 
 /* the time of day and the weather, behind the clock button: the weather's icon (sun or moon when clear) and the time */
 #time-pop { position: relative; }
@@ -211,7 +224,7 @@ body[data-mode="walk"] #promo, body[data-mode="drive"] #promo, body[data-mode="f
 /* flying: the instruments take the bottom of the screen */
 body[data-mode="fly"] #promo { display: none; }
 
-#fps { position: fixed; z-index: 6; right: calc(var(--gx) + var(--sar)); top: calc(54px + var(--sat)); padding: 4px 8px; border-radius: 7px;
+#fps { position: fixed; z-index: 6; right: calc(var(--gx) + var(--sar) + var(--mm, 0px)); top: calc(54px + var(--sat)); padding: 4px 8px; border-radius: 7px;
   background: rgba(20, 24, 28, .74); color: #e9efe6; font: 11px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre;
   pointer-events: none; }
 
@@ -227,6 +240,8 @@ body[data-mode="fly"] #promo { display: none; }
 #touch .pedals button { width: 72px; height: 96px; border-radius: 14px; border: 2px solid rgba(255,255,255,.6); font-size: 22px;
   background: rgba(30, 34, 38, .45); color: #fff; }
 #touch .pedals .gas { height: 120px; }
+/* flying on an upright phone: the stick and the pedals over the instruments */
+@media (min-height: 501px) and (max-width: 700px) { #touch[data-mode="fly"] .stick, #touch[data-mode="fly"] .pedals { bottom: calc(178px + var(--sab)); } }
 
 #about, #changelog, #tutorial, #app-menu { box-sizing: border-box; max-width: calc(100vw - 2 * var(--gx) - var(--sal) - var(--sar));
   max-height: calc(100vh - 24px - var(--sat) - var(--sab)); max-height: calc(100dvh - 24px - var(--sat) - var(--sab)); overflow: auto;
@@ -501,7 +516,16 @@ body.noui #locate, body.noui #me-pin, body.nopromo #promo, body.nopromo #sq-pin 
   #about-btn span { display: none; }
   #hud { bottom: calc(150px + var(--sab)); }
   #credits { display: none; }
-  #switches #fs-btn { height: 30px; width: 30px; }
+  #switches .tool.square { height: 30px; width: 30px; }
+  /* phones: the top row is the modes and the menu; the language, full screen, VR, the vehicles and aircraft, names,
+     help and about are in the menu (ui/menu.ts). The bottom bar is the clock; Places beside it */
+  #lang, #switches #fs-btn, #switches #vr-btn, #names, #tut-btn, #about-btn, #aircraft, #vehicles button[data-vehicle] { display: none !important; }
+  #vehicles:not(:has(#flash-btn:not([hidden]))) { display: none !important; }
+  #flash-btn { margin: 0; }
+  #flash-btn::before { display: none; }
+  #minimap { width: 104px; height: 104px; top: calc(46px + var(--sat)); }
+  body[data-mode="drive"] #minimap, body[data-mode="fly"] #minimap { top: calc(46px + var(--sat)); }
+  body.has-minimap { --mm: 112px; }
   #fps { top: calc(48px + var(--sat)); }
 }
 @media (max-width: 359px) {
@@ -578,12 +602,15 @@ body.noui #vehicles, body.noui #aircraft, body.noui #flyhud, body.noui #touch, b
 #vehicles #flash-btn[aria-pressed="true"] { color: #fff; background: #2c4fd8; animation: vh-flash .6s steps(1) infinite; }
 @keyframes vh-flash { 50% { background: #c62026; } }
 body[data-mode="drive"] #fps, body[data-mode="fly"] #fps { top: calc(96px + var(--sat)); }
+/* a row of the menu that picks one of a few (the vehicles, the aircraft): the chosen one is marked */
+.am-item[aria-current="true"]::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.am-item svg.am-ico { width: 18px; height: 18px; flex: none; }
 @media (max-width: 700px), (max-height: 500px) {
-  #vehicles, #aircraft { top: calc(48px + var(--sat)); }
+  #vehicles, #aircraft { top: calc(48px + var(--sat)); right: calc(var(--gx) + var(--sar) + var(--mm, 0px)); }
   #vehicles button[aria-pressed="true"] span, #aircraft button[aria-pressed="true"] span { display: none; }
 }
 @media (pointer: coarse) { #vehicles button, #aircraft button { padding: 8px 9px; } }
-@media (max-width: 480px) { #vehicles, #aircraft { flex-direction: column; } #flash-btn { margin: 4px 0 0; } #flash-btn::before { display: none; } }
+@media (max-width: 480px) { #vehicles, #aircraft { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { #vehicles #flash-btn[aria-pressed="true"] { animation: none; } }
 /* landscape phones: everything at the bottom lower (beside the home indicator, not over it), the vehicles in the top row,
    the speed in the middle at the bottom */
@@ -598,6 +625,9 @@ body[data-mode="drive"] #fps, body[data-mode="fly"] #fps { top: calc(96px + var(
   #vehicles button, #aircraft button { padding: 5px 8px; }
   #hud { left: 50%; right: auto; bottom: var(--by); transform: translateX(-50%); }
   #hud b { font-size: 32px; }
+  #minimap { width: 92px; height: 92px; top: calc(42px + var(--sat)); }
+  body[data-mode="drive"] #minimap, body[data-mode="fly"] #minimap { top: calc(42px + var(--sat)); }
+  body.has-minimap { --mm: 100px; }
   #touch .stick, #touch .pedals, #touch .look { bottom: calc(var(--by) + 54px); }
   #touch .pedals button { height: 84px; }
   #touch .pedals .gas { height: 104px; }

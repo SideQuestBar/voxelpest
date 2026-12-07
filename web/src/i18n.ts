@@ -20,7 +20,7 @@ const en = {
   helpMap: 'Drag to turn · right-drag to move · scroll to zoom · WASD/QE to fly',
   helpTouchMap: 'one finger: move · pinch: zoom · twist: turn · two fingers up/down: tilt · tap a name to fly there',
   helpWalk: 'WASD walk · Shift run · Space jump · mouse to look · Esc to let go',
-  helpDrive: 'W/S or ↑/↓ speed · A/D or ←/→ steer · Space brake · drag to look round · R back on the road · V vehicle · L blue lights',
+  helpDrive: 'W/S or ↑/↓ speed · A/D or ←/→ steer · Space brake · Shift boost · drag to look round · R back on the road · V vehicle · L blue lights',
   helpTouchWalk: 'left: walk · right: look · double-tap: jump',
   helpTouchDrive: 'left: steer · right pedals: gas and brake · drag the view to look round',
   helpPadMap: 'left stick move · right stick turn · triggers zoom · LB/RB down/up',
@@ -33,10 +33,10 @@ const en = {
   menuTime: 'Date, time & weather', menuHour: 'Hour', menuHelp: 'Help', menuBack: 'Back', menuPadRows: '◀ ▶: change · A: choose · B: back',
   fsRefused: 'The browser only goes full screen on a click or a key',
   act: { walk: 'Walk', run: 'Run', runPad: 'Run (press the stick)', jump: 'Jump', look: 'Look round', lookDrag: 'Look round (drag)', free: 'Let go of the mouse',
-    gas: 'Speed up', brake: 'Brake, reverse', gasBrake: 'Speed up, brake', steer: 'Steer', hand: 'Handbrake', boost: 'Boost', road: 'Back on the road', next: 'Next vehicle',
+    gas: 'Speed up', brake: 'Brake, reverse', gasBrake: 'Speed up, brake', steer: 'Steer', hand: 'Handbrake (in a turn: drift)', boost: 'Boost', road: 'Back on the road', next: 'Next vehicle',
     nextPad: 'Previous, next vehicle', blue: 'Blue lights (police)', cam: 'Swing the camera', or: 'or',
     stick: 'Left stick', side: 'Right side', dtap: 'Double-tap', pedals: 'Pedals', drag: 'Drag the view', mouse: 'Mouse',
-    pitchRoll: 'Pitch and roll (plane: W noses down)', yawFly: 'Turn (rudder, pedals)', upDown: 'Throttle or collective: up, down', again: 'Back in the air',
+    pitchRoll: 'Pitch and roll (W lowers the nose)', yawFly: 'Turn (rudder, pedals)', camFly: 'Look round', upDown: 'Throttle, or climb and sink; held down at idle: brakes', again: 'Back in the air',
     nextAir: 'Next aircraft', nextAirPad: 'Previous, next aircraft', climb: 'Up, down' },
   install: 'Install as an app',
   offIntro: 'Save the whole map on this device to use it with no connection.',
@@ -49,14 +49,14 @@ const en = {
   offSpace: (s: string) => `Not enough space on this device: ${s} free.`,
   offFailed: 'Saving stopped: check the connection and resume.',
   tutTitle: 'Getting around', tutTabMap: 'Map', tutTabWalk: 'On foot', tutTabDrive: 'Vehicles', tutTabFly: 'Flying', tutOk: 'Got it', tutAgain: 'How to move round',
-  tutMore: (touch: boolean) => `${touch ? 'Tap' : 'Click'} a name to fly there · Walk and Drive are at the top · ☀ sets the date and time`,
+  tutMore: (touch: boolean) => `${touch ? 'Tap' : 'Click'} a name to fly there · Walk, Drive and Fly are at the top · ☀ sets the date and time · ☰ has the settings`,
   tutPad: 'View: map, walk, drive or fly',
   credits: 'Data: © OpenStreetMap contributors · Copernicus DEM · FABDEM · GlobalBuildingAtlas · Urban Atlas (Átló) · Sentinel-2 cloudless by EOX · Mapillary · Wikidata · BKK GTFS',
   tDrag: 'Drag to move', tPinch: 'Pinch to zoom', tTwist: 'Twist to turn', tTilt: 'Two fingers up or down to tilt',
   mTurn: 'Drag to turn', mMove: 'Right-drag or Shift-drag to move', mZoom: 'Scroll to zoom', mKeys: 'W A S D to fly, Q / E down and up',
   pMove: 'Left stick: move', pTurn: 'Right stick: turn', pZoom: 'Triggers: zoom · LB / RB: down, up',
   kmh: 'km/h', reset: 'Back on the road', swimming: 'in the Danube',
-  aboutHtml: `<p>Central Budapest, 8.6 × 8.6 km, in half-metre voxels, built from free data: OpenStreetMap, the Copernicus and
+  aboutHtml: `<p>Central Budapest, 9.6 × 8.6 km, in half-metre voxels, built from free data: OpenStreetMap, the Copernicus and
     FABDEM elevation models, GlobalBuildingAtlas and Urban Atlas building heights, Sentinel-2 imagery, Mapillary street
     furniture and Wikidata. Thirty-nine landmarks are modelled by hand from photos. Live weather by
     <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. The trees follow the year:
@@ -83,8 +83,17 @@ const en = {
   locate: 'Show where I am', locating: 'Finding you…', located: 'You are here · tap the dot to walk from there',
   youHere: 'You are here: walk from here', outside: 'You’re outside the map: it shows central Budapest',
   locDenied: 'Location is turned off for this page', locFailed: 'Couldn’t find where you are',
-  vehicle: 'Vehicle', vTaxi: 'Taxi', vTrabant: 'Trabant 601', vPolice: 'Police', vBubi: 'Bicycle', vBus: 'BKK bus', flashers: 'Blue lights',
-  aircraft: 'Aircraft', aDrone: 'FPV drone', aPlane: 'Small plane', aHeli: 'Helicopter', crashed: 'CRASHED', stall: 'STALL', onGround: 'ON THE GROUND',
+  vehicle: 'Vehicle', vTaxi: 'Taxi', vTrabant: 'Trabant 601', vPolice: 'Police', vBubi: 'Bicycle', vBus: 'BKK bus', vSuper: 'Supercar', flashers: 'Blue lights',
+  aircraft: 'Aircraft', aDrone: 'FPV drone', aPlane: 'Small plane', aHeli: 'Helicopter', aJet: 'Fighter jet', crashed: 'CRASHED', stall: 'STALL', onGround: 'ON THE GROUND',
+  airbrake: 'BRAKES',
+  menu: 'Menu', settings: 'Settings', language: 'Language', minimap: 'Minimap',
+  setMinimap: 'Minimap', setNorthUp: 'Minimap: north up', setSpeed: 'Speedometer', setInstruments: 'Flight instruments',
+  instr: { all: 'All', basic: 'Essential', off: 'Off' }, setInvert: 'Flying: stick forward climbs', setSnap: 'VR: turn in steps', setVignette: 'VR: comfort vignette',
+  vrEnter: 'Enter VR', vrExit: 'Leave VR', vrRefused: 'VR didn’t start: it takes a headset, and a click or a key',
+  vrMap: 'Left stick: move · Right stick ◀ ▶: turn · Right stick ▲ ▼: shrink, grow · Y: next mode',
+  vrWalk: 'Left stick: walk · Right stick: turn · A: jump · Y: next mode',
+  vrDrive: 'Triggers: gas, brake · Left stick: steer · Grips: vehicle · X: back on the road',
+  vrFly: 'Left stick: pitch, roll · Triggers: up, down · Grips: aircraft · X: back in the air',
 };
 type Strings = typeof en;
 
@@ -117,10 +126,10 @@ const hu: Strings = {
   menuTime: 'Dátum, idő és időjárás', menuHour: 'Óra', menuHelp: 'Súgó', menuBack: 'Vissza', menuPadRows: '◀ ▶: állítás · A: kiválasztás · B: vissza',
   fsRefused: 'A böngésző csak kattintásra vagy billentyűre vált teljes képernyőre',
   act: { walk: 'Séta', run: 'Futás', runPad: 'Futás (a kar benyomva)', jump: 'Ugrás', look: 'Nézelődés', lookDrag: 'Körbenézés (húzás)', free: 'Egér elengedése',
-    gas: 'Gáz', brake: 'Fék, hátramenet', gasBrake: 'Gáz, fék', steer: 'Kormány', hand: 'Kézifék', boost: 'Turbó', road: 'Vissza az útra', next: 'Következő jármű',
+    gas: 'Gáz', brake: 'Fék, hátramenet', gasBrake: 'Gáz, fék', steer: 'Kormány', hand: 'Kézifék (kanyarban: drift)', boost: 'Turbó', road: 'Vissza az útra', next: 'Következő jármű',
     nextPad: 'Előző, következő jármű', blue: 'Villogó (rendőrautó)', cam: 'Kamera forgatása', or: 'vagy',
     stick: 'Bal kar', side: 'Jobb oldal', dtap: 'Dupla koppintás', pedals: 'Pedálok', drag: 'Húzd a képet', mouse: 'Egér',
-    pitchRoll: 'Bólintás és dőlés (repülő: a W lenyomja az orrát)', yawFly: 'Fordulás (oldalkormány, pedálok)', upDown: 'Gáz vagy kollektív: fel, le', again: 'Vissza a levegőbe',
+    pitchRoll: 'Bólintás és dőlés (a W lenyomja az orrát)', yawFly: 'Fordulás (oldalkormány, pedálok)', camFly: 'Körülnézés', upDown: 'Gáz, illetve emelkedés és süllyedés; alapjáraton lenyomva: fék', again: 'Vissza a levegőbe',
     nextAir: 'Következő légi jármű', nextAirPad: 'Előző, következő légi jármű', climb: 'Fel, le' },
   install: 'Telepítés alkalmazásként',
   offIntro: 'Mentsd a teljes térképet erre az eszközre, és internet nélkül is használhatod.',
@@ -133,14 +142,14 @@ const hu: Strings = {
   offSpace: (s: string) => `Nincs elég hely az eszközön: ${s} szabad.`,
   offFailed: 'A mentés megszakadt: ellenőrizd a kapcsolatot, és folytasd.',
   tutTitle: 'Így mozoghatsz', tutTabMap: 'Térkép', tutTabWalk: 'Gyalog', tutTabDrive: 'Járművek', tutTabFly: 'Repülés', tutOk: 'Értem', tutAgain: 'Irányítás',
-  tutMore: (touch: boolean) => `${touch ? 'Koppints' : 'Kattints'} egy névre, és odarepülsz · Séta és Autó fent · ☀: dátum és idő`,
+  tutMore: (touch: boolean) => `${touch ? 'Koppints' : 'Kattints'} egy névre, és odarepülsz · Séta, Autó és Repülés fent · ☀: dátum és idő · ☰: beállítások`,
   tutPad: 'View: térkép, séta, autó vagy repülés',
   credits: 'Adatok: © OpenStreetMap-közreműködők · Copernicus DEM · FABDEM · GlobalBuildingAtlas · Urban Atlas (Átló) · Sentinel-2 cloudless (EOX) · Mapillary · Wikidata · BKK GTFS',
   tDrag: 'Húzás egy ujjal: mozgatás', tPinch: 'Csippentés: nagyítás', tTwist: 'Két ujj forgatása: fordulás', tTilt: 'Két ujj fel vagy le: döntés',
   mTurn: 'Húzás: forgatás', mMove: 'Jobb gombbal vagy Shifttel húzva: mozgatás', mZoom: 'Görgő: nagyítás', mKeys: 'W A S D: repülés, Q / E: le és fel',
   pMove: 'Bal kar: mozgatás', pTurn: 'Jobb kar: forgatás', pZoom: 'Ravaszok: nagyítás · LB / RB: le, fel',
   kmh: 'km/h', reset: 'Vissza az útra', swimming: 'a Dunában',
-  aboutHtml: `<p>Belső-Budapest 8,6 × 8,6 km-en, fél méteres voxelekből, szabad adatokból: OpenStreetMap, Copernicus és
+  aboutHtml: `<p>Belső-Budapest 9,6 × 8,6 km-en, fél méteres voxelekből, szabad adatokból: OpenStreetMap, Copernicus és
     FABDEM domborzat, GlobalBuildingAtlas és Urban Atlas épületmagasságok, Sentinel-2 felvételek, Mapillary utcabútorok és
     Wikidata. Harminckilenc nevezetességet kézzel modelleztünk fényképek alapján. Az élő időjárás forrása az
     <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. A fák követik az évszakokat: a
@@ -166,8 +175,17 @@ const hu: Strings = {
   locate: 'Mutasd, hol vagyok', locating: 'Keresem, hol vagy…', located: 'Itt vagy · koppints a pöttyre, és onnan sétálhatsz',
   youHere: 'Itt vagy: séta innen', outside: 'Nem vagy a térképen: ez Belső-Budapestet mutatja',
   locDenied: 'Ennél az oldalnál ki van kapcsolva a helymeghatározás', locFailed: 'Nem sikerült megtalálni, hol vagy',
-  vehicle: 'Jármű', vTaxi: 'Taxi', vTrabant: 'Trabant 601', vPolice: 'Rendőrség', vBubi: 'Kerékpár', vBus: 'BKK busz', flashers: 'Villogó',
-  aircraft: 'Légi jármű', aDrone: 'FPV drón', aPlane: 'Kisrepülő', aHeli: 'Helikopter', crashed: 'LEZUHANTÁL', stall: 'ÁTESÉS', onGround: 'A FÖLDÖN',
+  vehicle: 'Jármű', vTaxi: 'Taxi', vTrabant: 'Trabant 601', vPolice: 'Rendőrség', vBubi: 'Kerékpár', vBus: 'BKK busz', vSuper: 'Szuperautó', flashers: 'Villogó',
+  aircraft: 'Légi jármű', aDrone: 'FPV drón', aPlane: 'Kisrepülő', aHeli: 'Helikopter', aJet: 'Vadászgép', crashed: 'LEZUHANTÁL', stall: 'ÁTESÉS', onGround: 'A FÖLDÖN',
+  airbrake: 'FÉK',
+  menu: 'Menü', settings: 'Beállítások', language: 'Nyelv', minimap: 'Kistérkép',
+  setMinimap: 'Kistérkép', setNorthUp: 'Kistérkép: észak felül', setSpeed: 'Sebességmérő', setInstruments: 'Repülőműszerek',
+  instr: { all: 'Mind', basic: 'Alap', off: 'Ki' }, setInvert: 'Repülés: előre tolva emelkedik', setSnap: 'VR: fordulás lépésekben', setVignette: 'VR: kényelmi keret',
+  vrEnter: 'Belépés VR-ba', vrExit: 'Kilépés a VR-ból', vrRefused: 'A VR nem indult el: headset kell hozzá, és egy kattintás vagy billentyű',
+  vrMap: 'Bal kar: mozgás · Jobb kar ◀ ▶: fordulás · Jobb kar ▲ ▼: kisebb, nagyobb · Y: következő mód',
+  vrWalk: 'Bal kar: séta · Jobb kar: fordulás · A: ugrás · Y: következő mód',
+  vrDrive: 'Ravaszok: gáz, fék · Bal kar: kormány · Markolat: jármű · X: vissza az útra',
+  vrFly: 'Bal kar: bólintás, dőlés · Ravaszok: fel, le · Markolat: légi jármű · X: vissza a levegőbe',
 };
 
 const STRINGS: Record<Lang, Strings> = { en, hu };
