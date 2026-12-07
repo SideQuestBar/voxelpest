@@ -1,0 +1,155 @@
+# The phone app (mobile/, Capacitor) built as ./bv mobile builds it: the viewer and the whole map in an Android app
+# (an APK to install directly, a bundle for Google Play with the map as an install-time asset pack) and an iOS archive.
+# A version tag (v1.2.3, the version in mobile/package.json and web/package.json) adds the Android files to that
+# tag's GitHub release; run by hand, it only builds, and the files are the run's artifacts.
+#
+# Signing, all optional (without them the Android release files are unsigned and the iOS archive too):
+#   Android: secrets ANDROID_KEYSTORE (the keystore, base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#            ANDROID_KEY_PASSWORD
+#   iOS:     variable IOS_TEAM (the team id) with secrets IOS_CERTIFICATE (a .p12, base64), IOS_CERTIFICATE_PASSWORD
+#            and APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY (an App Store Connect API key, for provisioning)
+# The site's settings come from the repository's Actions variables, as for the desktop app.
+name: mobile
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write  # the release
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BAR_URL: ${{ vars.BAR_URL }}
+  WEB_DOMAIN: ${{ vars.WEB_DOMAIN }}
+  MINECRAFT: ${{ vars.MINECRAFT }}
+  MC_ADDRESS: ${{ vars.MC_ADDRESS }}
+  MC_STATUS_URL: ${{ vars.MC_STATUS_URL }}
+  UMAMI_URL: ${{ vars.UMAMI_URL }}
+  UMAMI_ID: ${{ vars.UMAMI_ID }}
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('web/public/voxelpest-data.tar.gz.part-*') }}
+      - run: git lfs pull
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: |
+          for p in mobile web; do
+            v=$(bun -p "require('./$p/package.json').version")
+            [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::$p/package.json is $v, the tag is $GITHUB_REF_NAME"; exit 1; }
+          done
+
+      - name: Keystore
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        if: env.ANDROID_KEYSTORE != ''
+        run: |
+          echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/voxelpest.keystore"
+          echo "VOXELPEST_KEYSTORE=$RUNNER_TEMP/voxelpest.keystore" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          VOXELPEST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VOXELPEST_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          VOXELPEST_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          # the build number: past the versions' own (10200 for 1.2.0), one more each run
+          export VERSION_CODE=$((100000 + VERSION_CODE))
+          ./bv mobile android apk
+          ./bv mobile android aab --no-build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voxelpest-android
+          path: |
+            build/voxelpest-*.apk
+            build/voxelpest-*.aab
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="build/voxelpest-*.apk build/voxelpest-*.aab"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
+            gh release create "$GITHUB_REF_NAME" $files --verify-tag --generate-notes $pre
+          fi
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('web/public/voxelpest-data.tar.gz.part-*') }}
+      - run: git lfs pull
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+
+      # signing, when the team and its certificate are there: the certificate into a keychain of this run's own, the
+      # App Store Connect key for Xcode to fetch the provisioning profile with
+      - name: Certificate
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        if: vars.IOS_TEAM != '' && env.IOS_CERTIFICATE != ''
+        run: |
+          kc=$RUNNER_TEMP/voxelpest.keychain-db
+          security create-keychain -p ci "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p ci "$kc"
+          echo "$IOS_CERTIFICATE" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -k ci "$kc"
+          security list-keychain -d user -s "$kc"
+          echo "IOS_TEAM=${{ vars.IOS_TEAM }}" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./bv mobile ios
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voxelpest-ios
+          path: |
+            build/voxelpest.xcarchive
+            build/ios/*.ipa
+          compression-level: 0
+          if-no-files-found: error

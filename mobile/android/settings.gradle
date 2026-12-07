@@ -1,0 +1,4 @@
+include ':app'
+include ':mapdata'
+
+apply from: 'capacitor.settings.gradle'

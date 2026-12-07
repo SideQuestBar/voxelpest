@@ -19,6 +19,11 @@ declare global {
 
 export const desktop: DesktopHost | null = window.voxelpestDesktop ?? null;
 
+// The phone app (mobile/, Capacitor: the same site inside a WebView, with the whole map among the app's files). It
+// has nothing to install or save for offline, and fills the screen by itself.
+export const mobileApp = !!(window as { Capacitor?: { isNativePlatform?(): boolean } }).Capacitor?.isNativePlatform?.();
+if (mobileApp) document.body.classList.add('in-app');
+
 const qs = new URLSearchParams(location.search);
 export const fullscreenAlways = qs.get('fullscreen') === 'always';
 export const noLinks = qs.get('nolink') === 'true' || qs.get('nolink') === '1';

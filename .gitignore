@@ -14,3 +14,6 @@ desktop/node_modules/
 web/public/data/
 web/public/voxelpest-data.tar.gz
 desktop/target/
+
+# the phone app: Capacitor's copies of the site are made by ./bv mobile
+mobile/node_modules

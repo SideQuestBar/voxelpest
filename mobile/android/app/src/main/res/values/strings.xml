@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Budapest in voxels</string>
+    <string name="title_activity_main">Budapest in voxels</string>
+    <string name="package_name">bar.sidequest.voxelpest</string>
+    <string name="custom_url_scheme">bar.sidequest.voxelpest</string>
+</resources>

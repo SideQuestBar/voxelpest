@@ -1,0 +1,12 @@
+// The map's tiles as an install-time asset pack (Play Asset Delivery): downloaded with the app and seen by it as
+// ordinary assets under public/data/tiles, where the viewer asks for them. bv fills src/main/assets after `cap sync`.
+plugins {
+    id 'com.android.asset-pack'
+}
+
+assetPack {
+    packName = "mapdata"
+    dynamicDelivery {
+        deliveryType = "install-time"
+    }
+}
