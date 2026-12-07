@@ -9,15 +9,21 @@ import { AIRCRAFT, saveAircraft, startAircraft, type AircraftKind } from '../con
 import type { Flyer, Telemetry } from '../controls/fly';
 import { PAD, type Input } from '../controls/input';
 import { onLang, T } from '../i18n';
+import { onSetting, settings } from '../settings';
 import { $ } from '../util';
 
-const NAME = { drone: 'aDrone', plane: 'aPlane', heli: 'aHeli' } as const;
+export const NAME = { drone: 'aDrone', plane: 'aPlane', heli: 'aHeli', jet: 'aJet' } as const;
 const KT = 1.94384, FT = 3.28084, ASL = 98;   // m/s to knots, m to feet; the model's base above sea level
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const SANS = '"Helvetica Neue", Arial, "DejaVu Sans", sans-serif';
 const INK = '#eef0f1', DIM = '#a9adb1', FACE = '#141518';
 
-type Inst = 'asi' | 'ai' | 'alt' | 'tc' | 'hi' | 'vsi' | 'rpm' | 'trq' | 'nr';
+type Inst = 'asi' | 'ai' | 'alt' | 'tc' | 'hi' | 'vsi' | 'rpm' | 'trq' | 'nr' | 'n1';
+const PANEL: Record<'plane' | 'heli' | 'jet', Inst[]> = {
+  plane: ['asi', 'ai', 'alt', 'tc', 'hi', 'vsi', 'rpm'], heli: ['asi', 'ai', 'alt', 'trq', 'hi', 'vsi', 'nr'], jet: ['asi', 'ai', 'alt', 'tc', 'hi', 'vsi', 'n1'],
+};
+// which dials go first when they don't all fit (a narrow window, a landscape phone, the settings' essential set)
+const FIRST: Inst[] = ['asi', 'ai', 'alt', 'hi', 'vsi', 'tc', 'rpm', 'trq', 'nr', 'n1'];
 type Ctx = CanvasRenderingContext2D;
 
 // a point at angle a (clockwise from 12 o'clock) and radius d
@@ -36,6 +42,9 @@ function scale(pts: [number, number][]) {
 }
 const ASI_PLANE = scale([[0, 0], [40, 30], [170, 340]]);
 const ASI_HELI = scale([[0, 0], [20, 22], [150, 340]]);
+const ASI_JET = scale([[0, 0], [100, 55], [450, 340]]);
+const ASI = { plane: ASI_PLANE, heli: ASI_HELI, jet: ASI_JET };
+const ASI_MAX = { plane: 175, heli: 155, jet: 460 };
 const VSI = (fpm: number) => -Math.PI / 2 + Math.sign(fpm) * scale([[0, 0], [500, 52], [1000, 98], [1500, 138], [2000, 170]])(Math.abs(fpm));
 const ARC = (v0: number, v1: number) => (v: number) => (-130 + ((v - v0) / (v1 - v0)) * 260) * DEG;
 const RPM = ARC(0, 3500), PCT = ARC(0, 120);
@@ -49,6 +58,8 @@ export class FlyHud {
   private readonly cache = new Map<string, HTMLCanvasElement>();
   private readonly sm = { speed: 0, vs: 0, rpm: 0, torque: 0, turn: 0, slip: 0, alt: 0 };
   private last = 0;
+  // room the page takes at the top of the screen (the switches' row) and on the right (the minimap), for the OSD
+  inset = { top: 0, right: 0 };
 
   constructor(private readonly flyer: Flyer, private readonly input: Input, private readonly toast: (text: string) => void) {
     for (const b of this.buttons) b.onclick = (e) => { this.pick(b.dataset.aircraft as AircraftKind); if (e.detail) b.blur(); };
@@ -60,6 +71,7 @@ export class FlyHud {
     this.sync();
     this.text();
     onLang(() => this.text());
+    onSetting(() => this.cache.clear());
   }
 
   poll() {
@@ -127,7 +139,7 @@ export class FlyHud {
       g.lineWidth = Math.max(2, size / 5); g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(str, x, y);
       g.fillStyle = col; g.fillText(str, x, y);
     };
-    const cx = w / 2, cy = h / 2, m = 22 * s;
+    const cx = w / 2, cy = h / 2, m = 22 * s, top = Math.max(m, this.inset.top), mr = m + this.inset.right;
     // the artificial horizon and its ladder, round the middle
     g.save();
     g.translate(cx, cy);
@@ -155,12 +167,12 @@ export class FlyHud {
     // the corners: battery and drawn capacity, link quality, timer, mode, throttle; speed and altitude at the sides
     const volt = Math.max(14.4, 16.8 - t.time * 0.004 - (t.power - 0.3) * 0.9);
     const mah = Math.round(t.time * 9 + t.power * 30);
-    txt(`${volt.toFixed(1)}V`, m, m + fs);
-    txt(`${String(mah).padStart(4, '0')}MAH`, m, m + fs * 2.3);
-    txt(`LQ ${String(Math.round(t.link * 100)).padStart(3, ' ')}`, w - m, m + fs, 'right', fs, t.link < 0.4 ? '#ffd23f' : '#ffffff');
+    txt(`${volt.toFixed(1)}V`, m, top + fs);
+    txt(`${String(mah).padStart(4, '0')}MAH`, m, top + fs * 2.3);
+    txt(`LQ ${String(Math.round(t.link * 100)).padStart(3, ' ')}`, w - mr, top + fs, 'right', fs, t.link < 0.4 ? '#ffd23f' : '#ffffff');
     const mm = Math.floor(t.time / 60), ss = Math.floor(t.time % 60);
-    txt(`${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, w - m, m + fs * 2.3, 'right');
-    txt('ANGL', cx, m + fs, 'center');
+    txt(`${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, w - mr, top + fs * 2.3, 'right');
+    if (w - mr - cx > 150 * s) txt('ANGL', cx, top + fs, 'center');
     txt(`THR ${String(Math.round(t.power * 100)).padStart(3, ' ')}`, m, h - m - fs * 1.9);
     txt(`${Math.round(t.speed * 3.6)}KM/H`, cx - 190 * s, cy, 'right');
     txt(`${Math.round(t.agl)}M`, cx + 190 * s, cy, 'left');
@@ -181,48 +193,47 @@ export class FlyHud {
 
   // ---------------------------------------------------------------- the instrument panel
   private panel(g: Ctx, w: number, h: number, t: Telemetry, dpr: number, now: number) {
-    const plane = t.kind === 'plane';
-    let set: Inst[] = plane ? ['asi', 'ai', 'alt', 'tc', 'hi', 'vsi', 'rpm'] : ['asi', 'ai', 'alt', 'trq', 'hi', 'vsi', 'nr'];
-    if (w < 560) set = ['asi', 'ai', 'alt', 'vsi'];
-    else if (w < 800) set = ['asi', 'ai', 'alt', 'hi', 'vsi'];
+    const kind = t.kind as 'plane' | 'heli' | 'jet', all = PANEL[kind];
+    const mode = settings.instruments;
+    const pick = (n: number) => all.filter((k) => FIRST.filter((f) => all.includes(f)).indexOf(k) < n);
+    let set: Inst[] = mode === 'off' ? [] : mode === 'basic' ? pick(3) : w < 560 ? pick(4) : w < 800 ? pick(5) : all;
     // a landscape phone: no panel, bare dials in the bottom row, in the gap between the bar and Places, as many as fit
     const slot = h < 500 ? this.slot(now, w, h) : null;
     this.lean = !!slot;
     let n = set.length, r: number, side: number, gap: number, y: number, mid = w / 2;
+    // the power bar (the throttle, or how hard the rotor works) stands at the left of the dials, always: 0.5 r wide
+    const PW = 0.5;
     if (slot) {
-      const room = slot.x1 - slot.x0;
-      // which ones first when they don't all fit, kept in the panel's order
-      const first: Inst[] = plane ? ['asi', 'ai', 'alt', 'hi', 'vsi', 'tc', 'rpm'] : ['asi', 'ai', 'alt', 'hi', 'vsi', 'trq', 'nr'];
-      const all: Inst[] = plane ? ['asi', 'ai', 'alt', 'tc', 'hi', 'vsi', 'rpm'] : ['asi', 'ai', 'alt', 'trq', 'hi', 'vsi', 'nr'];
-      n = Math.min(all.length, Math.max(3, Math.floor(room / (26 * 2.14))));
-      set = all.filter((k) => first.indexOf(k) < n);
-      r = Math.max(22, Math.min(34, room / (n * 2.14)));
+      const room = slot.x1 - slot.x0 - 26 * PW - 4;
+      if (mode === 'all') { n = Math.min(all.length, Math.max(3, Math.floor(room / (26 * 2.14)))); set = pick(n); }
+      r = Math.max(22, Math.min(34, room / (Math.max(n, 3) * 2.14)));
       side = 2.06 * r; gap = 0.08 * r;
       y = slot.bottom - r * 1.03 - 1; mid = (slot.x0 + slot.x1) / 2;
     } else {
-      r = Math.max(24, Math.min(54, (w - 24) / (n * 2.32)));
+      r = Math.max(24, Math.min(54, (w - 24) / ((Math.max(n, 4) + PW / 2) * 2.32)));
       side = 2.2 * r; gap = 0.1 * r;
       y = h - r * 1.1 - (w < 700 ? 62 : 74);
     }
-    const total = n * side + (n - 1) * gap, x0 = mid - total / 2 + side / 2;
-    if (!slot) {
+    const pw = PW * r, total = n * side + n * gap + pw, x0 = mid - total / 2 + pw + gap + side / 2;
+    if (!slot && n) {
       // the panel behind them
       const grd = g.createLinearGradient(0, y - r * 1.2, 0, y + r * 1.2);
       grd.addColorStop(0, 'rgba(38, 41, 45, 0.92)'); grd.addColorStop(1, 'rgba(22, 24, 27, 0.92)');
       g.fillStyle = grd;
-      round(g, x0 - side / 2 - r * 0.12, y - r * 1.22, total + r * 0.24, r * 2.44, r * 0.22);
+      round(g, mid - total / 2 - r * 0.14, y - r * 1.22, total + r * 0.28, r * 2.44, r * 0.22);
       g.fill();
       g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1; g.stroke();
     }
-    const asi = plane ? ASI_PLANE : ASI_HELI;
+    if (mode !== 'off') this.power(g, mid - total / 2 + pw / 2, y, r, pw, t, !slot && n > 0);   // no instruments: no power bar either
+    const asi = ASI[kind];
     set.forEach((k, i) => {
       const x = x0 + i * (side + gap);
       if (slot) this.blit(g, 'bezel', x, y, r, dpr, (c) => bezelFace(c, r));
       else this.blit(g, 'plate', x, y, r, dpr, (c) => plateFace(c, r));
       switch (k) {
         case 'asi':
-          this.blit(g, `asi-${t.kind}`, x, y, r, dpr, (c) => asiFace(c, r, plane));
-          needle(g, x, y, r * 0.8, asi(Math.min(this.sm.speed * KT, plane ? 175 : 155)), r);
+          this.blit(g, `asi-${t.kind}`, x, y, r, dpr, (c) => asiFace(c, r, kind));
+          needle(g, x, y, r * 0.8, asi(Math.min(this.sm.speed * KT, ASI_MAX[kind])), r);
           break;
         case 'ai': this.attitude(g, x, y, r, t.pitch, t.roll, dpr); break;
         case 'alt': {
@@ -250,6 +261,11 @@ export class FlyHud {
             [[0, 93, '#38b354'], [93, 100, '#e3b72e']], [100]));
           needle(g, x, y, r * 0.8, PCT(Math.min(122, this.sm.torque)), r);
           break;
+        case 'n1':
+          this.blit(g, 'n1', x, y, r, dpr, (c) => gaugeFace(c, r, 'ENGINE', '% RPM', PCT, 120, 5, 10, 20, String,
+            [[60, 100, '#38b354'], [100, 106, '#e3b72e']], [106]));
+          needle(g, x, y, r * 0.8, PCT(t.crashed ? 0 : Math.min(122, this.sm.rpm)), r);
+          break;
         case 'nr':
           this.blit(g, 'nr', x, y, r, dpr, (c) => gaugeFace(c, r, 'ROTOR', '% RPM', PCT, 120, 5, 10, 20, String,
             [[95, 107, '#38b354']], [85, 107]));
@@ -260,7 +276,7 @@ export class FlyHud {
     });
     // the annunciators over the panel
     const tt = T();
-    const warn = t.crashed ? tt.crashed : t.stall ? tt.stall : t.ground ? tt.onGround : '';
+    const warn = t.crashed ? tt.crashed : t.stall ? tt.stall : t.ground ? tt.onGround : t.brake > 0.5 ? tt.airbrake : '';
     if (warn && (!t.stall || t.crashed || now % 0.5 < 0.32)) {
       g.font = `800 ${Math.round(Math.max(11, r * 0.3))}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       const tw = g.measureText(warn).width + r * 0.6, th = Math.max(18, r * 0.48), cy = y - r * 1.22 - th * 0.75;
@@ -269,6 +285,27 @@ export class FlyHud {
       g.strokeStyle = t.crashed || t.stall ? '#ff8a80' : 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.stroke();
       g.fillStyle = '#ffffff'; g.fillText(warn, mid, cy + 1);
     }
+  }
+
+  // The power bar: the throttle lever's place (the helicopter's and the drone's: how hard the rotor works), the
+  // afterburner's last tenth in orange, and a red foot while the brakes are out. It shows on every screen, however
+  // few dials fit: on a landscape phone it was the tachometer that went first, and the throttle with it
+  private power(g: Ctx, x: number, y: number, r: number, pw: number, t: Telemetry, boxed: boolean) {
+    const hgt = r * 1.72, top = y - hgt / 2, bw = Math.max(7, pw * 0.56), p = Math.max(0, Math.min(1, t.power));
+    if (!boxed) {
+      g.fillStyle = 'rgba(20, 21, 24, 0.82)'; round(g, x - bw / 2 - 3, top - 3, bw + 6, hgt + 6, 4); g.fill();
+    }
+    g.fillStyle = '#07080a'; round(g, x - bw / 2, top, bw, hgt, 2.5); g.fill();
+    const jet = t.kind === 'jet', split = jet ? 0.9 : 1.01;
+    const bar = (a: number, b: number, col: string) => { if (b > a) { g.fillStyle = col; g.fillRect(x - bw / 2 + 1.5, top + hgt * (1 - b) + 1, bw - 3, hgt * (b - a) - 1); } };
+    bar(0, Math.min(p, split), '#38b354');
+    bar(split, p, '#ff8a1e');
+    if (t.brake > 0.3) { g.fillStyle = '#e0362c'; g.fillRect(x - bw / 2 + 1.5, top + hgt - 4, bw - 3, 3); }
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1;
+    for (const f of [0.25, 0.5, 0.75]) { g.beginPath(); g.moveTo(x - bw / 2, top + hgt * (1 - f)); g.lineTo(x - bw / 2 + bw * 0.4, top + hgt * (1 - f)); g.stroke(); }
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; round(g, x - bw / 2, top, bw, hgt, 2.5); g.stroke();
+    // the lever's mark
+    g.fillStyle = '#f4f4f2'; g.fillRect(x - bw / 2 - 2, top + hgt * (1 - p) - 1, bw + 4, 2.4);
   }
 
   // on a landscape phone, the free stretch of the bottom row: from the bar's right end to Places' left, and the row's
@@ -281,7 +318,7 @@ export class FlyHud {
       const x0 = bar?.width ? bar.right + 8 : 8, x1 = pl?.width ? pl.left - 8 : w - 8;
       this.gap = { t: now, x0, x1, bottom: bar?.width ? bar.bottom : pl?.width ? pl.bottom : h - 6 };
     }
-    return this.gap.x1 - this.gap.x0 >= 3 * 22 * 2.14 ? this.gap : null;
+    return this.gap.x1 - this.gap.x0 >= 3 * 22 * 2.14 + 18 ? this.gap : null;
   }
 
   // a dial drawn once for its size, then copied
@@ -453,10 +490,16 @@ function numbers(c: Ctx, r: number, at: (v: number) => number, vals: number[], t
   for (const v of vals) { const [x, y] = pt(at(v), r * rad); label(c, text(v), x, y + r * 0.01, r * size, INK, 700); }
 }
 
-function asiFace(c: Ctx, r: number, plane: boolean) {
+function asiFace(c: Ctx, r: number, kind: 'plane' | 'heli' | 'jet') {
   dialBase(c, r);
-  const at = plane ? ASI_PLANE : ASI_HELI;
-  if (plane) {
+  const at = ASI[kind];
+  if (kind === 'jet') {
+    arcBand(c, r, at, 100, 370, '#38b354');
+    ticks(c, r, at, 50, 450, 10, 50);
+    numbers(c, r, at, [100, 150, 200, 250, 300, 350, 400, 450], (v) => String(v / 10), 0.6, 0.17);
+    redLine(c, r, at(380));
+    label(c, '×10', 0, r * 0.5, r * 0.1);
+  } else if (kind === 'plane') {
     arcBand(c, r, at, 33, 85, '#f2f2f2', 0.79, 0.06);
     arcBand(c, r, at, 44, 129, '#38b354');
     arcBand(c, r, at, 129, 163, '#e3b72e');

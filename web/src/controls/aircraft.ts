@@ -1,28 +1,67 @@
-// What you can fly: an FPV racing drone (first person), a small high-wing piston plane in JizzAir's colours and a
-// Bell 407-type helicopter (both seen from behind). Real sizes in metres, built from the kit (controls/kit.ts): x
+// What you can fly: an FPV racing drone (first person), a small high-wing piston plane in JizzAir's colours, a
+// Bell 407-type helicopter and a single-engine delta-wing fighter with canards, after the Gripens Hungary flies (all
+// three seen from behind). Real sizes in metres, built from the kit (controls/kit.ts): x
 // forward, y up, z to the right; the propeller and rotors are separate meshes that spin.
 import * as THREE from 'three';
 import { Atlas, Kit, fitText, lit, mats, type P2 } from './kit';
 import { storage } from '../util';
 
-export type AircraftKind = 'drone' | 'plane' | 'heli';
-export const AIRCRAFT: AircraftKind[] = ['drone', 'plane', 'heli'];
+export type AircraftKind = 'drone' | 'plane' | 'heli' | 'jet';
+export const AIRCRAFT: AircraftKind[] = ['drone', 'plane', 'heli', 'jet'];
+
+// a fixed wing's aerodynamics, per kg: fly.ts's wingStep
+export interface Wing {
+  qs: number;         // dynamic pressure × wing area per kg, per (m/s)²
+  cla: number;        // lift per radian of angle of attack
+  a0: number;         // the angle of attack of no lift
+  stall: number;      // the angle of attack it stalls at, radians
+  cd0: number;        // drag: at no lift, and per lift²
+  ki: number;
+  thrust(p: number, v: number): number;  // m/s² at throttle p and airspeed v
+  idle: number;       // drag added with the throttle shut (a windmilling propeller, an engine at idle)
+  brake: number;      // drag of the airbrakes (throttle down held at idle)
+  pitch: number;      // rad/s: how fast the nose takes a new angle of attack
+  roll: number;       // rad/s at full stick, and the bank keys and the touch stick ask for
+  bank: number;
+  gmax: number;       // the g the airframe takes, pulling and pushing
+  gmin: number;
+  cruise: number;     // m/s it starts at
+  sink: number;       // the hardest touchdown it takes, m/s down
+  vland: number;      // the fastest, m/s
+  wheelBrake: number; // m/s² on the ground
+}
 
 export interface AirSpec {
   vmax: number;       // m/s, level
   start: number;      // metres over the ground when it takes over from the map
   cam: [number, number, number];  // chase camera: back, up, look ahead (0 for the drone: first person)
   fov: number;
-  size: [number, number, number]; // half length, half height, half span: where it touches things
+  size: [number, number, number]; // half length, half height, half span: the room it needs to appear in
+  // where it touches things: points forward and right of its middle, each from a height to a height over its base
+  hull: [number, number, number, number][];
+  wing?: Wing;
 }
 
 export const AIR: Record<AircraftKind, AirSpec> = {
   // a 5" freestyle quad: 30 km/h hovering round, 140 flat out
-  drone: { vmax: 39, start: 14, cam: [0, 0, 0], fov: 104, size: [0.12, 0.04, 0.12] },
-  // a Cessna 172-sized trainer: stalls at 25 m/s (49 kt), cruises at 55
-  plane: { vmax: 63, start: 170, cam: [17, 4.6, 30], fov: 64, size: [4.1, 1.3, 5.5] },
+  drone: { vmax: 39, start: 14, cam: [0, 0, 0], fov: 104, size: [0.12, 0.04, 0.12], hull: [[0, 0, -0.04, 0.05]] },
+  // a Cessna 172-sized trainer: 1,050 kg on a 16.2 m² wing, 180 hp; stalls at 25 m/s (49 kt), 23 with the flaps out,
+  // cruises at 55. The wing is high: its tips clear what is lower than a van
+  plane: { vmax: 63, start: 170, cam: [17, 4.6, 30], fov: 64, size: [4.1, 1.3, 5.5],
+    hull: [[2.3, 0, 0.7, 1.9], [-4.7, 0, 1.3, 2.9], [0, 5.4, 1.85, 2.4], [0, -5.4, 1.85, 2.4]],
+    wing: { qs: (0.5 * 1.225 * 16.2) / 1050, cla: 5.0, a0: -0.06, stall: 0.26, cd0: 0.032, ki: 0.045,
+      thrust: (p, v) => 3.2 * p * Math.max(0.15, 1 - (0.55 * v) / 70), idle: 0.035, brake: 0.13, pitch: 1.3, roll: 2.0, bank: 1.05, gmax: 4.4, gmin: 1.8,
+      cruise: 52, sink: 6.5, vland: 62, wheelBrake: 7 } },
   // Bell 407: 133 kt, 10.7 m rotor
-  heli: { vmax: 66, start: 45, cam: [19, 6.0, 20], fov: 62, size: [5.3, 1.6, 5.3] },
+  heli: { vmax: 66, start: 45, cam: [19, 6.0, 20], fov: 62, size: [5.3, 1.6, 5.3],
+    hull: [[2.6, 0, 0.6, 2.4], [-2.6, 0, 0.6, 2.4], [-7.2, 0, 1.3, 2.9], [4.9, 0, 3.3, 3.8], [-4.9, 0, 3.3, 3.8], [0, 4.9, 3.3, 3.8], [0, -4.9, 3.3, 3.8]] },
+  // the fighter: 14.1 m long, 8.4 m span. Arcade numbers: it stalls at 51 m/s, makes 500 km/h dry and 680 with the
+  // afterburner (the last tenth of the throttle), and its drag is high so that shutting the throttle slows it at once
+  jet: { vmax: 189, start: 320, cam: [25, 6.2, 44], fov: 62, size: [7.3, 2.4, 4.3],
+    hull: [[6.9, 0, 1.0, 2.2], [-6.6, 0, 1.2, 4.6], [-3.9, 4.15, 1.2, 1.9], [-3.9, -4.15, 1.2, 1.9]],
+    wing: { qs: 0.0028, cla: 3.2, a0: 0, stall: 0.42, cd0: 0.1, ki: 0.09,
+      thrust: (p) => 5.5 * Math.min(p / 0.9, 1) + 4.5 * Math.max(0, (p - 0.9) / 0.1), idle: 0.03, brake: 0.2, pitch: 1.8, roll: 3.2, bank: 1.22, gmax: 9, gmin: 3,
+      cruise: 120, sink: 12, vland: 125, wheelBrake: 10 } },
 };
 
 const KEY = 'voxelpest-aircraft';
@@ -42,6 +81,8 @@ export interface Craft {
   tail?: THREE.Object3D;       // the helicopter's tail rotor, about z
   blur: THREE.Mesh[];          // discs shown once the blades turn fast
   glow: THREE.MeshStandardMaterial[];  // navigation and strobe lights
+  gear?: THREE.Object3D;       // an undercarriage that folds away in flight
+  burner?: THREE.Object3D;     // the afterburner's flame, stretched along -x by how hard it burns
 }
 
 const FONT = 'Arial, "Helvetica Neue", "DejaVu Sans", sans-serif';
@@ -233,7 +274,74 @@ function drone(): Craft {
   return { g, spin: [], spinAxis: 'y', blur: [], glow: [] };
 }
 
-const BUILD: Record<AircraftKind, () => Craft> = { drone, plane, heli };
+// ------------------------------------------------------------------ the fighter
+function jet(): Craft {
+  const k = new Kit(), M = mats(), SKIN = 0x8b9299, DARKER = 0x6f767d, RADOME = 0x5d6369;
+  // the fuselage from the side, the air intakes' shoulders to the nozzle; the nose is a cone in front of it
+  const side: P2[] = [[4.6, 1.22], [4.6, 2.5], [2.2, 2.78], [-3.0, 2.72], [-6.3, 2.48], [-6.6, 2.3], [-6.6, 1.5], [-6.2, 1.3], [-2.0, 1.15], [2.5, 1.15]];
+  k.profile(side, 1.5, M.paint, SKIN, 0, 0.36);
+  k.cyl(0.66, 1.4, M.paint, SKIN, 5.25, 1.86, 0, 'x', 16, 0.42);
+  k.cyl(0.42, 1.25, M.paint, RADOME, 6.55, 1.86, 0, 'x', 16, 0.05);
+  k.tube([7.15, 1.86, 0], [7.75, 1.86, 0], 0.025, M.chrome, GREY, 6);         // the pitot
+  // the canopy
+  k.profile([[4.75, 2.42], [3.75, 2.98], [2.7, 3.03], [1.5, 2.76], [1.5, 2.6], [4.75, 2.3]], 0.86, M.glass, 0x1b2a33, 0, 0.3);
+  // the intakes beside the cockpit, the wing roots behind them
+  k.mirror((s) => {
+    k.box(2.6, 0.72, 0.5, M.paint, SKIN, 2.2, 1.78, s * 0.92);
+    k.box(0.04, 0.56, 0.36, M.matte, 0x101214, 3.515, 1.78, s * 0.94);
+    k.box(4.4, 0.42, 0.5, M.paint, SKIN, -1.3, 1.66, s * 0.9);
+  });
+  // the delta wing with its tip rails, the canards
+  for (const s of [1, -1]) {
+    k.plan([[1.5, s * 0.7], [-3.5, s * 4.1], [-4.7, s * 4.1], [-5.3, s * 0.7]], 0.15, M.paint, SKIN, 1.52, 0.03);
+    k.plan([[-4.75, s * 1.0], [-4.7, s * 3.9], [-5.35, s * 3.9], [-5.4, s * 1.0]], 0.06, M.paint, DARKER, 1.57, 0.02);   // elevons
+    k.box(2.2, 0.1, 0.12, M.paint, DARKER, -3.9, 1.6, s * 4.16);
+    k.cyl(0.07, 2.7, M.paint, 0xe9e9e4, -3.75, 1.47, s * 4.16, 'x', 8, 0.03);                                         // a missile on the rail
+    k.plan([[4.0, s * 0.72], [2.9, s * 2.3], [2.45, s * 2.3], [2.6, s * 0.72]], 0.08, M.paint, SKIN, 2.14, 0.02);
+  }
+  // the fin, with the national colours across its top
+  k.profile([[-2.9, 2.7], [-5.9, 5.35], [-6.95, 5.35], [-6.45, 2.45]], 0.14, M.paint, SKIN, 0, 0.03);
+  k.mirror((s) => {
+    const z = s * 0.074, band = (y: number, c: number) => {
+      const xa = (yy: number) => -2.9 - ((yy - 2.7) / 2.65) * 3.0, xb = (yy: number) => -6.45 - ((yy - 2.45) / 2.9) * 0.5;
+      k.side([[xb(y), y], [xa(y) - 0.25, y], [xa(y + 0.22) - 0.25, y + 0.22], [xb(y + 0.22), y + 0.22]], z, M.paint, c);
+    };
+    band(4.45, 0x3f8a4b); band(4.67, 0xf2f2ee); band(4.89, 0xc9302c);
+  });
+  // the nozzle
+  k.cyl(0.47, 0.95, M.matte, 0x2a2c2e, -6.95, 1.9, 0, 'x', 16, 0.62);
+  k.cyl(0.4, 0.2, M.matte, 0x0c0d0e, -7.36, 1.9, 0, 'x', 16, 0.4);
+  const glow = navLights(k, [-4.1, 1.6, -4.24], [-4.1, 1.6, 4.24], [-6.95, 5.38, 0]);
+  const g = k.build();
+  // the undercarriage, down near the ground
+  const gk = new Kit();
+  gk.tube([4.1, 1.3, 0], [4.2, 0.3, 0], 0.06, M.chrome, GREY);
+  gk.cyl(0.28, 0.16, M.wheel, DARK, 4.2, 0.28, 0, 'z', 14);
+  gk.mirror((s) => {
+    gk.tube([-1.5, 1.4, s * 0.75], [-1.6, 0.38, s * 1.2], 0.08, M.chrome, GREY);
+    gk.cyl(0.38, 0.22, M.wheel, DARK, -1.6, 0.38, s * 1.2, 'z', 16);
+  });
+  const gear = gk.build();
+  g.add(gear);
+  // the afterburner: a flame behind the nozzle, bright by day and night
+  const flame = new THREE.ConeGeometry(0.4, 1, 14, 1, true);
+  flame.rotateZ(Math.PI / 2);
+  flame.translate(-0.5, 0, 0);
+  const fm = new THREE.MeshBasicMaterial({ color: 0xffa44a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false,
+    side: THREE.DoubleSide, toneMapped: false });
+  const burner = new THREE.Group();
+  burner.add(new THREE.Mesh(flame, fm));
+  const core = new THREE.Mesh(flame, fm.clone());
+  (core.material as THREE.MeshBasicMaterial).color.set(0xcfe4ff);
+  core.scale.set(0.6, 0.55, 0.55);
+  burner.add(core);
+  burner.position.set(-7.42, 1.9, 0);
+  burner.visible = false;
+  g.add(burner);
+  return { g, spin: [], spinAxis: 'x', blur: [], glow, gear, burner };
+}
+
+const BUILD: Record<AircraftKind, () => Craft> = { drone, plane, heli, jet };
 export const buildCraft = (k: AircraftKind) => {
   const c = BUILD[k]();
   c.g.visible = false;
