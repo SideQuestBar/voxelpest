@@ -1,8 +1,8 @@
 // WGS84 (GPS) -> the map's grid in metres (x = column, z = row, as the scene's x and z): a quadratic fitted to pyproj's
 // EPSG:4326 -> 23700 turned by THETA (scripts/aoi.py) by scripts/geo_fit.py; under 1 mm off over the map and 1 km round it.
-const LON0 = 19.0535, LAT0 = 47.4985, KU = 10.671693, KV = 15.762486;
-const CX = [5077.999900, 4673.234799, 0.041522, 5287.925804, -6.333709, 2.804713];
-const CZ = [3558.000089, -5282.801367, -0.046860, 4677.767911, -5.602952, -3.170514];
+const LON0 = 19.0535, LAT0 = 47.4985, KU = 10.120222, KV = 15.03809;
+const CX = [5077.999969, 4898.347968, 0.045765, 5576.075250, -7.000980, 3.118303];
+const CZ = [3558.000105, -5537.277809, -0.051657, 4932.668748, -6.192427, -3.525464];
 
 export function wgsToGrid(lon: number, lat: number): [number, number] {
   const u = (lon - LON0) * KU, v = (lat - LAT0) * KV;
