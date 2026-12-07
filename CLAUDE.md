@@ -1,8 +1,8 @@
 # Budapest in voxels: notes for Claude Code
 
-An 8.6 × 8.6 km voxel diorama of central Budapest at 0.5 m, from free data (OSM, Copernicus DEM, FABDEM,
+A 9.6 × 8.6 km voxel diorama of central Budapest at 0.5 m, from free data (OSM, Copernicus DEM, FABDEM,
 GlobalBuildingAtlas, Urban Atlas heights via Átló, Sentinel-2 cloudless, Mapillary map features, Wikidata), shown in
-this project's own three.js viewer (map, walk, drive and fly modes, EN/HU, keyboard, touch and game controllers). Inspired by
+this project's own three.js viewer (map, walk, drive and fly modes, on a screen or in a VR headset, EN/HU, keyboard, touch and game controllers). Inspired by
 [warsaw-vibe-voxel](https://github.com/stared/warsaw-vibe-voxel), whose tile format it uses. Thirty-nine landmarks are
 hand-built in `scripts/landmarks.py` and the `scripts/landmarks_*.py` modules (table below; the November 2026 modules — hosok, buda, pest, xl, ferenc, ujbuda, vizivaros — are listed in `landmarks.new_modules()`, each with `NAMES`, `DROP`, `KEEP` (outline id, height: still a building to the ground model, trees and green) and `BUILDERS`). `README.md` is the
 user-facing description, `docs/landmarks.md` the per-landmark dimensions and photo sources. This file is the working
@@ -11,7 +11,7 @@ knowledge needed to pick the work up.
 ## Commands
 
 `./bv` is the entry point (`./bv help`): setup, unpack/pack, map/voxelize/bench, web/site/check/publish-web,
-minecraft/plugin/server/publish-minecraft, desktop (the viewer as a Linux AppImage, `desktop/`, below). The web viewer and the Minecraft server are **two separate
+minecraft/plugin/server/publish-minecraft, desktop (the viewer as a Linux AppImage, `desktop/`, below), mobile (the viewer and the whole map as an Android / iOS app, `mobile/`, below). The web viewer and the Minecraft server are **two separate
 deployments**: `scripts/publish_web.sh` (a static site on Cloudflare Pages through wrangler; settings
 `~/.config/voxelpest/web.env`, example in `web/deploy/`) and `scripts/publish_minecraft.sh` (`minecraft.env`,
 `minecraft/docker-compose.yml`). Nothing in one refers to the other; they share only `web/public/data`. There is no
@@ -22,7 +22,7 @@ variables (web.env's names; unset ones take the defaults) and the secret `CLOUDF
 only reachable over Tailscale and is published by hand. JavaScript packages and scripts are Bun's (`bun.lock` in `web/` and `desktop/`; Node is still what Vite, electron-builder and wrangler run on). Underneath:
 
 ```
-sh scripts/build_data.sh                               # fetch (cached in data/raw) + prep + voxelize, ~28 min
+sh scripts/build_data.sh                               # fetch (cached in data/raw) + prep + voxelize, 1-1.7 h, ~13 GB
 PYTHONPATH=scripts uv run python scripts/voxelize.py   # voxelize only (needs data/prep.npz and data/raw)
 BENCH=parliament PYTHONPATH=scripts uv run python scripts/voxelize.py   # one 192 m window -> data/debug/bench_*.npy, ~1 min
 uv run python scripts/preview.py data/debug/bench_parliament.npy out.png --az 220 --el 18 --zmin 20
@@ -37,6 +37,7 @@ uv run python scripts/minecraft.py                     # the Minecraft world -> 
 uv run python scripts/minecraft.py --only 4:6,4:6      # a few regions; --landmarks-only: just landmarks.yml/map.yml
 cd minecraft/plugin && JAVA_HOME=/opt/jdk25 mvn -q package && cp target/voxelpest.jar ../  # the plugin
 PYTHONPATH=scripts uv run python scripts/sidequest.py  # the bar's pin and view into a built meta.json
+PYTHONPATH=scripts uv run python scripts/floating.py   # what hangs in the air in the built tiles -> data/debug/floating.json, ~4 min
 ```
 
 BENCH spots are in `voxelize.py` (`spots`, lon/lat): parliament, chain, basilica, matthias, statue, heroes, market,
@@ -45,7 +46,7 @@ of them, `BENCH=city,szell` a list, `BENCH_SIZE=1024` a bigger window (default 3
 peak memory. `elevation.py` draws a bench window square-on (orthographic, looking along a frame's +v): the best check
 for bridges and facades, since `preview.py`'s splats blur thin lattice work.
 
-Prebuilt tiles ship as `web/public/voxelpest-data.tar.gz.part-*` (19 MB parts, ~87 MB in all, so each part fits
+Prebuilt tiles ship as `web/public/voxelpest-data.tar.gz.part-*` (19 MB parts, ~384 MB in all, so each part fits
 a 20 MB file limit). After a rebuild: `./bv pack`. `./bv unpack` (and every command that needs the data) unpacks
 them when `web/public/data` is missing or older than the parts.
 
@@ -53,7 +54,7 @@ them when `web/public/data` is missing or older than the parts.
 
 | File | Role |
 | --- | --- |
-| `aoi.py` | The grid. EOV (EPSG:23700) turned THETA = 41.5° so Pest's street grid lies on voxel faces (`orient.py` measured it). W × D = 8576 × 8576 m (Kelenföld station's track field to the Puskás Aréna, Árpád Bridge and all of Margaret Island to the bottom of Népliget). The site bundles the tiles four to a file (`vite.config.js`), 6 000-odd files where one per tile would be 24 000, over Cloudflare Pages' 20 000. In November 2026 the map grew three times on the left (512 m, 2304 m with 128 m off the right, then 512 m), once at the bottom and once at the top (1024 m): each time every grid x (and with the rows at the top every grid y) moved by what was added and the literal coordinates in the landmark modules were moved with it (`shift.py`-style: every (x, y) pair and `Frame`/`Point`/`ground_m` call, a difference of two constants left alone, and the few loops and comparisons by hand), checked by comparing every landmark solid's bounding box before and after. Since then prep.py merges the two GlobalBuildingAtlas tiles and fetch_fabdem gets N47E018 too. `to_grid` / `to_world`. |
+| `aoi.py` | The grid. EOV (EPSG:23700) turned THETA = 41.5° so Pest's street grid lies on voxel faces (`orient.py` measured it). W × D = 9600 × 8576 m (Kelenföld station's track field to Zugló behind the Városliget and the Puskás Aréna, Árpád Bridge and all of Margaret Island to the bottom of Népliget). The site bundles the tiles four to a file (`vite.config.js`), 6 800-odd files where one per tile would be 27 000, over Cloudflare Pages' 20 000. In November 2026 the map grew three times on the left (512 m, 2304 m with 128 m off the right, then 512 m), once at the bottom and once at the top (1024 m): each time every grid x (and with the rows at the top every grid y) moved by what was added and the literal coordinates in the landmark modules were moved with it (`shift.py`-style: every (x, y) pair and `Frame`/`Point`/`ground_m` call, a difference of two constants left alone, and the few loops and comparisons by hand), checked by comparing every landmark solid's bounding box before and after. On 7 December 2026 1024 m went on at the right (W 8576 -> 9600): columns on the right move nothing, so only `aoi.py`, `fetch_all.sh` (Sentinel-2 is fetched again when the map outgrows it; Mapillary too, but only with a token: without one the new strip has OSM's furniture alone), `geo_fit.py` and the build. Since then prep.py merges the two GlobalBuildingAtlas tiles and fetch_fabdem gets N47E018 too. `to_grid` / `to_world`. |
 | `fetch_*.py/.sh`, `osm_pbf.py`, `rangezip.py` | Downloads. OSM from BBBike's Budapest extract; GBA and FABDEM read by HTTP range requests out of big zips; Sentinel-2 from EOX's WMTS; Mapillary from its vector tiles. |
 | `prep.py` | DSM, FABDEM (`dtm`), GBA and Sentinel-2 (`s2`, uint8 RGB) resampled onto the 1 m grid -> `data/prep.npz`. |
 | `osm.py` | OSM JSON -> shapely geometries in grid coordinates (x = column, y = row, metres). |
@@ -99,7 +100,7 @@ Keep it out of the repo (no `.env` in the project). Its output, `data/raw/mapill
 rebuilds don't need the token. Run it with `uv run --with mapbox-vector-tile`.
 
 **Two grids.** Analysis at 1 m (`W, D`; arrays `g`, `G`, `bz*`, `dtop`, `odist`, ...). Rendering at `VOX = 0.5`
-(`F = 2`, `WF, DF` = 9216). In `build()`: footprints, parts and decks are rasterized again at 0.5 m (`fine_buildings`),
+(`F = 2`, `WF, DF` = 19200, 17152). In `build()`: footprints, parts and decks are rasterized again at 0.5 m (`fine_buildings`),
 the ground (`ground_fine`) and roof distance fields are interpolated, roads (`gcol`) are painted at 0.5 m globally,
 cornices are added under pitched eaves, then trees, point voxels (`PV`: lamps, railings, landmark lines) and
 `LMS.apply()` (landmark solids). z is in voxels above `BASE` (94 m); `g` (1 m) is in metres.
@@ -180,8 +181,8 @@ N = 128 cells per tile, 1-cell apron. Levels 1, 2, 4, 8, 16 voxels per cell.
   has that leaf's class.
 - **Mapillary** ("street furniture seen by Mapillary"): last seen after 2019. Dense photo coverage multiplies
   detections (12 700 "lights" in one km² of the Belváros; traffic lights come as -front/-side/-back), so each kind is
-  thinned with a KD-tree to a real spacing (lights 18 m, signals 15 m, signs 22–30 m, bins 10 m, benches and racks 6 m; most
-  recent kept). Signals only within 30 m of an OSM `traffic_signals` node. Moved to a free cell within 4 m (`blocked` =
+  thinned with a KD-tree to a real spacing (lights 18 m, signs 22–30 m, bins 10 m, benches and racks 6 m; most
+  recent kept). No traffic lights since Dec 2026 (taken out of `KINDS`; Raf found them irrelevant). Moved to a free cell within 4 m (`blocked` =
   buildings, roads, water, decks) or dropped; lights within 15 m of an OSM lamp are skipped. Zebras not within 12 m of
   an OSM crossing are painted 4 m wide across
   the nearest car road. Utility poles, bollards and catenary poles are in the data but not drawn.
@@ -313,7 +314,15 @@ Full description in `minecraft/README.md`. Working knowledge:
   tiles loading or dissolving and no rain or snow is drawn every `IDLE_MS` (~30 fps). Anything new that casts a shadow
   or animates in map mode must be added to those tests.
 - `engine/world.ts`: collision queries on the finest columns (leaves and fountain jets are not solid; water is a floor).
-- `controls/fly.ts`: the aircraft (`Flyer`: the plane as a point mass with lift and drag from the angle of attack, the body following the flight path's turn; the elevator held moves the angle of attack from `aBase`, let go it holds the pitch in `hold`; the helicopter's and the drone's thrust along their mast or body with inflow damping, the helicopter's translational lift and weathervaning; gusts; touchdowns judged in `planeStep`/`rotorStep` (what is under each crash point, up to 0.5 m over it, is not an obstacle: the touchdown decides; water is a crash), crashes against `world.blocked`, the respawn over the last safe spot (`ABOVE`: higher for the plane and the helicopter); the drone's link quality (`link`, from distance and buildings sampled on the way home) and its rare slight glitches (`breakup`); the camera swung round by a drag or zoomed by the wheel (`orbit`, eased back after `IDLE`; never the drone's: `fpv`, it stays first person); the FPV camera tilted up 20° with motor buzz, the chase camera widening, pulling back, leaning and shaking with speed, and `controls/streaks.ts` in the air). `controls/aircraft.ts` their specs and models; `engine/feed.ts` the drone's analogue video feed (the scene drawn to a ~576-line target, then grain, colour bleed, tearing and snow in one pass; `?nofeed` turns it off); `ui/flyhud.ts` the picker and the HUD on a 2D canvas over the map (the OSD for the drone; for the others round instruments whose dials are drawn once per size and cached, with lagging needles; on a landscape phone (under 500 px high) no panel: small bare dials without names (`lean`) in the bottom row, as many as fit between `#bar` and `#places` (`slot`, measured from the DOM)).
+- `controls/fly.ts`: the aircraft (`Flyer`; the flight model is the bullet below; gusts; touchdowns judged in `planeStep`/`rotorStep` (what is under each crash point, up to 0.5 m over it, is not an obstacle: the touchdown decides; water is a crash), crashes against `world.blocked`, the respawn over the last safe spot (`ABOVE`: higher for the plane and the helicopter); the drone's link quality (`link`, from distance and buildings sampled on the way home) and its rare slight glitches (`breakup`); the camera swung round by a drag or zoomed by the wheel (`orbit`, eased back after `IDLE`; never the drone's: `fpv`, it stays first person); the FPV camera tilted up 20° with motor buzz, the chase camera widening, pulling back, leaning and shaking with speed, and `controls/streaks.ts` in the air). `controls/aircraft.ts` their specs and models (drone, plane, heli, jet: the jet's gear folds away, `burner` is its afterburner's flame); `engine/feed.ts` the drone's analogue video feed (the scene drawn to a ~576-line target, then grain, colour bleed, tearing and snow in one pass; `?nofeed` turns it off); `ui/flyhud.ts` the picker and the HUD on a 2D canvas over the map (the OSD for the drone; for the others round instruments whose dials are drawn once per size and cached, with lagging needles; on a landscape phone (under 500 px high) no panel: small bare dials without names (`lean`) in the bottom row, as many as fit between `#bar` and `#places` (`slot`, measured from the DOM)).
+- **Flight model** (fly.ts, Dec 2026, third version. The first was hard to slow down and crashed on any kerb; the second asked for a bank angle and a pitch rate with an attitude hold, which Raf found clunky: no rolls, mode switches, the nose and the flight path apart). `wingStep(dt, sticks, wing)` flies the plane and the jet from `AirSpec.wing` (aircraft.ts: `qs`, lift slope, stall angle, drag, `thrust(p, v)`, `pitch` (how fast the angle of attack follows), `roll`, `bank`, `gmax`, `gmin`). Forces as ever (lift square to the airflow, drag, thrust, sideslip, gravity), but **the stick asks for g**: `keep` is the g that keeps the flight path as it is (cos of the climb / cos of the bank about the path, so a banked turn stays level by itself up to 68° / 80°; negative on its back; none on its side; a dive past 30° is eased out of; a `cushion` close over the ground), `hold` is that capped at 78 % of what the wing has at this speed (`avail`: let go when slow and the nose is let down, it glides), a pull goes from there to 97 % of `avail` or `gmax`, a push to the negative limit. The angle of attack that g takes is `aim`; the body turns with the flight path's own rotation (`vd × acc / V`) plus what brings the angle of attack to `aim` and the sideslip to the rudder's, so the nose answers at once and never wanders from the path. **Stall**: the stick alone never asks for more than the wing has, but held back (`insist`) when the wing can't even hold the nose where it is (`ask` > 1: too slow) the airflow lets go (`sep`, 0..1, with hysteresis: back under 0.86): half the lift, the nose and a wing (`drop`) fall, soft ailerons, `buffet` shakes the camera and the controller (`input.rumble`) from `ask` 0.78 on; held, it porpoises. Without airspeed (`vane` → 0) the nose is heavy and falls over (the top of a vertical climb). **Roll**: a controller's stick (`free`) is a roll rate, all the way round, and with everything let go the wings come level; keys and the touch stick ask for a bank (`wing.bank`, +15° while pulling) so a held key is a turn. The rudder (Q / E, pad X / B) is a sideslip and a little bank. The throttle is a lever; shut, `idle` drag and the flaps (`flap`) come in, and down held at zero is `braking`. Measured by stepping (below): the plane loops from cruise in 9 s and turns 26°/s sustained; the jet 25-30°/s at 4.5-6 g; hands-off idle glides land the plane; the jet wants a little power (idle it sinks 17 m/s). To test: stop the loop, put keys in `car.input.down` or values in `car.input.pad` (`lx`, `ly`: that is the `free` mode) and step `flyer.update(1 / 60)`, reading `telemetry()` and `flyer.sep`; a flat empty world is `flyer.world.floor = () => ({ top: 10, mat: 0 })`, `blocked = (x, z, lo) => lo < 10`. **Chase camera** (`follow`): the aircraft is the pivot, as the car is of chase.ts's. Two angles follow it with a lag (`camYaw` its heading, kept while it points straight up or down; `camPitch` 0.6 of its nose's pitch); the camera sits behind and above by them, level but for a 0.3 lean into the bank, and looks at a point straight over the aircraft (0.6 of the spec's `up`), on the line a drag or a controller's right stick swings it round, so the aircraft stays put on the screen (measured: within 0.05 of the screen in turns, 0.00 in a swing). Before, the camera's offset and the point looked at were eased as points in the world: the camera cut corners, the point looked at hung an eighth of a second of flight behind (15 m for the fighter), and it looked ahead of the aircraft until swung, so starting a swing slid the aircraft a fifth of the screen (Raf: "the pivot point is not right"). A version that rolled with the aircraft and shifted the picture over the panel (`setViewOffset`) he rejected at once. A roll with the stick held is kept on its line (`spin`: what the wing doesn't carry is made up); a controller's stick has some expo. With the instruments off the power bar is not drawn either. `rotorStep` (helicopter, drone): tilt follows the stick, thrust is what a commanded climb rate takes divided by the tilt's cosine (height hold; the sink eased near the ground), drag plus extra damping with the stick let go. Collisions test `AirSpec.hull` points (forward, right, from, to above the base: the Cessna's wingtips at wing height, the helicopter's rotor tips at rotor height); on the ground an aeroplane under 14 m/s that hits something is put back a step and stopped. `edge()` turns aeroplanes back at the map's edge. Where no fine tile is loaded the ground is `farGround` (the relief).
+- `engine/relief.ts` (`Relief`): the city from straight above, decoded from the tiles themselves (`tiles.raw(s, tx, ty)`: a tile's gzip out of its bundle; a few flat tones per column as a car game's minimap has them, `TONE`: water, road, track, green, building or deck (the top 3 m over the ground and not a tree's), other ground; a column under a tree takes its ground's tone; the surface kinds are streets.ts's `cls`): the whole map at the coarsest level once the map is up (`load()`, 81 tiles, 2 MB: `overview`, a canvas of 8 m pixels, and `groundAt(x, z)` from the ground bytes) and level-4 tiles on demand (`tile()`, 40 kept). main.ts's `groundAt` is the finest columns, else the relief, else 8.
+- `ui/minimap.ts`: `#minimap`, a round canvas with the compass on its rim (N at `theta_deg - 90°` as a grid angle). main.ts fills `mini` (x, z, heading, radius, arrow) per mode each frame; it redraws only when its key (pixels moved, angle, relief version) changes. Under 5 m a pixel it draws level-4 tiles over the overview. `--mm` on `body.has-minimap` is the room it takes (the fps panel, the phone's police-lights button and the drone's OSD stand clear of it: `flyHud.inset`).
+- `settings.ts`: one JSON in localStorage (`voxelpest-settings`): minimap, northUp, names, speed, instruments (all / basic / off), invert, snapTurn, vignette; `setSetting`, `onSetting`. The menu's Settings page is main.ts's `settingRows` (a `MenuRow` each; `show()` hides the VR ones without a headset).
+- **Menu and phones** (Dec 2026): `#menu-btn` (☰, every screen) opens `ui/menu.ts`, which gained Settings, About, Enter VR and, in drive / fly mode, a pick page (`MenuHandlers.pick()`: the vehicles or aircraft as a list). Under 700 px wide or 500 px high the top row is the modes and ☰; `#lang`, `#fs-btn`, `#vr-btn`, `#names`, `#tut-btn`, `#about-btn`, `#aircraft` and the vehicle buttons are hidden by CSS (`#vehicles` stays only for `#flash-btn`), the bottom bar is the clock.
+- **The map's pivot** (`controls/orbit.ts` `anchor()`): each frame, unless a mouse drag is turning the view, a finger is down, a pad turns or a flight is on, the OrbitControls target slides along the line of sight to where it meets the ground (`floor`, a march then a bisection): the camera doesn't move, only the orbit radius changes. Before, the target kept the height of the last view or of a Q / E move, and the view turned and zoomed about a point in the air or inside a hill.
+- **Level camera**: fly.ts leans `camera.up` with the bank; `setMode` and `Flyer.place` set it back to (0, 1, 0).
+- **VR** (`vr.ts`, WebXR immersive-vr; the button and the menu item show when `isSessionSupported`): the modes' controls keep steering the page's `camera`; the headset looks through `vr.camera` inside `vr.rig`, placed after them each frame (`steer()` before the controls, `place()` after, `sync()` after the render copies the head's world pose into `vr.eye` for `tiles.update`, the weather and the sky dome). Map: the rig scaled by `scale` (1..2500) so the city lies at hip height (`TABLE`), moving, turning and scaling about the head; walk: the rig at the walker's feet, `walker.yaw` from where the head looks; drive and fly: behind the vehicle on a lagging heading, never rolled or pitched (`flyer.outside` shows the drone from behind). `input.xr` makes the two controllers the pad (`xrPad`: left Y is View, left X is the pad's Y). Comfort: snap turns, a vignette mesh on the camera driven by the rig's yaw rate and the speed's change. The wrist board is a CanvasTexture with the minimap's canvas. A headset's browser counts as a phone for quality (`headset` in main.ts). Tested without a headset with IWER (`npm i iwer`; `new IWER.XRDevice(IWER.metaQuest3).installRuntime({ forceInstall: true })` in a Playwright init script: Chromium has a native `navigator.xr` that says no; `xrd.controllers.left.updateAxes('thumbstick', x, y)`, `updateButtonValue('trigger', 1)`); not yet on a real headset.
 - `controls/walk.ts`: 0.6 × 1.8 m body, step 0.6 m, gravity, jump, pointer lock; `controls/drive.ts`: the vehicles
   (arcade: wheel heights → pitch/roll, 4 wheels or the bike's 2, which leans by v·ω/g instead; bumper tests across
   the leading end every ≤ 0.6 m, and points along the sides that only count if they were clear before the step, so a
@@ -340,7 +349,7 @@ Full description in `minecraft/README.md`. Working knowledge:
   sizes, axles, wheel radius, top speed, acceleration, turning radius, camera, `feel`, `exhaust`, `ground` 'road' |
   'bike' for where R puts it and where it starts: main.ts's `streetSpot`), `?vehicle=` > `voxelpest-vehicle` > taxi. `controls/models.ts` builds
   the five models with `controls/kit.ts` (vertex-coloured boxes, cylinders, tubes, extruded side outlines with arches
-  cut by `archedBottom`, flat panels; `build()` merges per material, so a vehicle is 7-10 draw calls; shared
+  cut by `archedBottom`, flat panels; `build()` merges per material, so a vehicle is 7-10 draw calls; six vehicles since Dec 2026 (the picker's order is `KINDS` and index.html's buttons: taxi, trabant, police, super, bubi, bus), the `super` one a 315 km/h wedge, for which drive.ts moves in steps of 0.7 m at most; **drifting** (drive.ts): `course` is the way the car moves, the heading only the way it points; they are the same (`bite`) except while `sliding`, which the handbrake starts in a turn above 6 m/s and the handbrake or the throttle keeps going: the car then yaws 1.8 times as fast, the course follows at no more than `slip` m/s² of sideways push (never over 70° apart), and going sideways scrubs speed; `car.drift` is the angle, for tests; shared
   materials in `mats()`, whose `lamp` / `tail` glow with the night, `tail` brighter while braking; wheels are one
   InstancedMesh, the rider's legs
   and cranks another (two-bone IK to the pedals); lettering on one CanvasTexture `Atlas` per vehicle, alpha-tested,
@@ -373,7 +382,7 @@ Full description in `minecraft/README.md`. Working knowledge:
   in this frame (sticks, triggers, buttons) without a held button counting as a new press once it ends. main.ts's
   `padButtons()` handles View (mode) and Menu (the menu); while the menu or the help box is open they get the pad and
   then mute it. The D-pad does nothing outside the menu.
-- `ui/menu.ts` (`Menu`, the `#app-menu` dialog, website and desktop app alike): Resume, Places and Time & weather
+- `ui/menu.ts` (`Menu`, the `#app-menu` dialog, website and desktop app alike): while it is open nobody walks, drives or flies on (main.ts's `paused`: the mode's `update` is skipped; the picture, sky and weather go on; not in VR, where it never opens); Resume, Places and Time & weather
   (submenus), SideQuest Bar, Help (the tutorial), Full screen (`ui/fullscreen.ts`'s API where `#fs-btn` shows, the
   bridge's in the app), Quit (app only). The pad's Menu button opens and closes it; Esc opens it only in the desktop
   app (a capture listener: not when a card or dialog is open or the pointer is locked), and goes back or closes it
@@ -539,6 +548,28 @@ tested). Electron's binary comes on first use (`electron --version` fetches it).
   Xbox controller's ids (045e:0b12, USB), keys and axes (D-pad: ABS_HAT0X/Y); /dev/uinput and the real pad are the
   user's only while the session is active (logind's uaccess), so not while it is locked.
 
+## Phone app (mobile/)
+
+Capacitor 9 (Dec 2026; Tauri was weighed: it compiles the frontend into the binary, which a 380 MB map is not for).
+`mobile/README.md` is the description; working knowledge:
+
+- `webDir` is `../web/dist`: `./bv mobile ...` runs `./bv site`, then `bunx cap sync <platform>`, which copies the
+  site into `android/app/src/main/assets/public` or `ios/App/App/public` (git-ignored). `android/` and `ios/` are
+  Capacitor's generated projects, committed, with our changes: `MainActivity.java` (immersive, screen on),
+  the manifest's location permissions, `app/build.gradle` (version from package.json, `noCompress` for pak / bin,
+  signing from `VOXELPEST_KEYSTORE*`, the map's module), `Info.plist`, `App.swift` (no status bar). iOS uses Swift
+  packages, no CocoaPods.
+- **The tiles on Android** are moved by bv from the app's assets to `android/mapdata/src/main/assets/public/data/tiles`:
+  an install-time asset pack in a bundle (`./bv mobile android aab`; Play's base limit is 200 MB), part of the APK
+  with `-PmapInApp` (`debug`, `apk`). Either way the WebView sees `https://localhost/data/tiles/...`.
+- The page detects the app with `window.Capacitor.isNativePlatform()` (`mobileApp`, ui/desktop.ts; `body.in-app`).
+- **`./bv site` unpacks the map when the parts are newer than `data/meta.json`, deleting `web/public/data` first**: not
+  while a build is writing there. `cd web && bunx vite build` builds the site without that, and
+  `./bv mobile android --no-build` then packages it (2 min, a 376 MB APK).
+- Not yet tried: the app on a phone or the emulator (an AVD, Pixel_10, is on Raf's machine), the bundle, and
+  anything on iOS (no Mac here: the Xcode project has never been built). `.github/workflows/mobile.yml` is likewise
+  unrun.
+
 ## Gotchas learned the hard way
 
 - **Bridges in the surface model.** FABDEM removes buildings and trees, not bridges, and the DSM sees a deck over land
@@ -564,7 +595,7 @@ tested). Electron's binary comes on first use (`electron --version` fetches it).
   exactly 0 for about one voxel in six in SwiftShader, so a "hash > leaf" test kept those leaves in January. Decisions
   that must be uniform (which leaves drop, which turn first, fallen leaves) use `ihash` (integer hashing, material.ts);
   the older `hash3` uses (colour jitter, window lights) are left as they were.
-- **Memory**: the full build peaks near 5 GB; a container with 7 GB OOM-kills it if headless Chromium (SwiftShader)
+- **Memory**: the full build peaked near 5 GB on the 4.6 km map and takes ~13 GB (a bench too: the prelude is the whole map's) and an hour or more on the 9.6 × 8.6 km one; a container with 7 GB OOM-kills it if headless Chromium (SwiftShader)
   runs at the same time. Don't render screenshots during a full build.
 - Screenshots in a cloud container run in SwiftShader: minutes each. Use `shadow=1024` and a small viewport.
   `tools/shot.mjs` renders synchronously before reading the canvas. Every new three.js program (and a change in the
@@ -572,6 +603,20 @@ tested). Electron's binary comes on first use (`electron --version` fetches it).
   when other jobs load the CPU: `page.screenshot` and even `page.goto` then time out. Keep browser tests in daylight
   unless night is the point, and wait for two animation frames before a screenshot. Playwright from Node: `require('playwright')` in a
   `.cjs` file (an ESM import doesn't find the global install).
+- **Things in the air** (Dec 2026; `scripts/floating.py` labels the level-1 tiles' solid voxels, leaves aside, and lists
+  every component with no way down to the ground: 3 666 of them, 641 000 voxels, before; 405 and 31 000 after). The
+  causes, by size: OSM's `building=roof` (a block from 3 m up to a measured height, on nothing: now a 1 m plate under
+  its roof, and where no standing building holds it, posts from `POSTS` drawn in `build()`); tree limbs cut off over
+  roads and crowns' loose twigs, bare in winter (`Forest.draw` keeps only the wood joined to the trunk, decided
+  before the window's cut, so `draw` takes a road lookup for the whole map); lamp posts whose foot ended in the air
+  (`LAMP_POSTS`, set down in `build()` after the landmarks and carves); and landmarks: anything placed from an
+  outline's bounding rectangle or a literal coordinate can miss the outline (the Gresham's and the Exchange's corner
+  domes, the Academy's statues, a Széchenyi dome over the street, two palace pavilions: `landmarks_belvaros.inward`
+  and the baths' `dome_at` now snap into the outline), a `Box` thinner than 0.5 m can miss every voxel centre
+  (WestEnd's solar panels' posts), stepped or sawtooth roofs need their risers (National Theatre, the repair works).
+  Buildings are shells (hollow inside), so a cap one voxel over its walls counts as floating: `lift` is the smallest
+  gap under a component, `hover` the median; lift ≥ 1 m is what shows. Left: a few canopies beside a taller building
+  (the 1 m "held" test takes the neighbour for a support), four generic viaduct pieces over railways, spire tips.
 - **Floating buildings on slopes** came from the lower-wall band: `bl` (a part's lower wall) defaulted to the median
   ground, and its colour is 0 for outlines, so the band from the downhill ground to the median was empty. `bl` now
   equals the bottom unless a part has a real lower wall. `data/debug` gap checks: count columns with a building voxel
@@ -666,6 +711,6 @@ Known weak spots, roughly by how much they show:
 Workflow for a landmark:
 1. Edit its builder.
 2. `BENCH=<spot>`, then `preview.py`.
-3. Run the full build (~28 min).
+3. Run the full build (an hour or more).
 4. Look at it with `./bv web`, `?view=...`.
 5. Compare with the photos linked in `docs/landmarks.md`.

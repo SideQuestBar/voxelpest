@@ -2,9 +2,10 @@
 
 ![The Danube from above Margaret Bridge: the Parliament, the Chain Bridge and Gellért Hill](docs/banner.jpg)
 
-An 8.6 × 8.6 km diorama of central Budapest in 0.5 m voxels, built only from free data, with over a hundred landmarks built
-by hand. Look down on it, walk its streets, drive through it or fly over it in a small plane, a helicopter or an FPV drone, in Budapest's live time and weather or any day and hour of
-the year, in English or Hungarian. It also runs as a Minecraft server. Made by [SideQuest Bar](https://side-quest.bar);
+A 9.6 × 8.6 km diorama of central Budapest in 0.5 m voxels, built only from free data, with over a hundred landmarks built
+by hand. Look down on it, walk its streets, drive through it or fly over it in a small plane, a fighter jet, a helicopter or
+an FPV drone, on a screen or in a VR headset, in Budapest's live time and weather or any day and hour of the year, in
+English or Hungarian. It also runs as a Minecraft server. Made by [SideQuest Bar](https://side-quest.bar);
 inspired by Piotr Migdał's [warsaw-vibe-voxel](https://github.com/stared/warsaw-vibe-voxel), whose tile format it uses.
 
 The map runs from Kelenföld station, Déli and Castle Hill to Keleti, the Városliget and the Puskás Aréna, and from
@@ -52,25 +53,45 @@ The prebuilt tiles come as 19 MB parts (`web/public/voxelpest-data.tar.gz.part-*
 | --- | --- |
 | **Map** | drag to turn, right-drag to move, scroll to zoom; W A S D fly. Click a name to fly there |
 | **Walk** | click to look with the mouse; W A S D walk, Shift runs, Space jumps |
-| **Drive** | W / S gas and brake, A / D steer, V changes vehicle, R back on the road |
-| **Fly** | V picks the aircraft: an FPV drone, a small plane or a helicopter. W / S pitch, A / D roll, Q / E yaw, Space / Shift throttle or collective up and down, T back in the air |
+| **Drive** | W / S gas and brake, A / D steer, Shift boost, Space handbrake (in a turn at speed it starts a drift: keep the throttle on to hold it, steer the other way or lift off to catch it), V changes vehicle (taxi, Trabant, police car, supercar, bicycle, bus), R back on the road |
+| **Fly** | V picks the aircraft: an FPV drone, a small plane, a helicopter or a fighter jet. W / S pitch, A / D roll, Q / E yaw, Space / Shift up and down, T back in the air |
 
-Each aircraft flies on its own physics. The plane has lift, drag and a propeller: let go of the stick and it holds its
-attitude, the attitude sets its speed and the throttle its climb; it turns by banking and stalls if pulled too hard,
-and it has a real panel of round instruments. The helicopter leans its rotor to go and gives up height for speed unless
-you raise the collective. The drone has no height hold: tilted, it sinks unless given throttle. You see through its
-analogue video feed, grainy and now and then glitching slightly.
+Each aircraft flies on forces (lift, drag, thrust, gravity), with the help an arcade game gives. The plane and the
+fighter: A / D bank them (let go and the wings level), W / S lower and raise the nose, which stays where you leave it;
+banked, they turn and keep their nose up through the turn. Space / Shift move the throttle. To slow down, shut it:
+the drag rises, the flaps come out, and holding Shift further opens the airbrakes (on the ground, the wheel brakes).
+Pulled too hard they stall, and let go of in a dive they come back to level by themselves. The fighter does 500 km/h
+dry and 680 with the afterburner, the last tenth of its throttle. The helicopter and the drone tilt with the stick and
+level when you let go; they hold their height by themselves, Space / Shift climb and sink while held (gently near the
+ground), and they slow down when you let go. The drone is seen through its analogue video feed, grainy and now and
+then glitching slightly; the plane, the fighter and the helicopter have panels of round instruments, with the throttle
+or rotor power on a bar beside them on every screen size.
 
-All three can land on anything flat and dry: the plane slowly (idle, nose a little up, about 75 kt), wings level, a
-gentle touchdown; too hard, on the river or into anything is a crash, and you are put back in the air, the plane and
-the helicopter well above where you last flew clear. Drag to swing the camera round the plane or the helicopter, the wheel to zoom; it swings back behind on its own (the
-drone stays first person).
+All four can land on anything flat and dry, kerbs and steps included: throttle shut, nose a little up; too hard, on the
+river or into anything is a crash, and you are put back in the air well above where you last flew clear. On the ground
+an aeroplane that rolls slowly into something only stops. Drag to swing the camera round the aircraft, the wheel to
+zoom; it swings back behind on its own (the drone stays first person).
+
+A round **minimap** with a compass (the red N) shows where you are: it turns with your view, or keeps north up (a click
+on it outside map mode switches; in map mode a click flies there). The **☰ menu** has the places, the date, time and
+weather, the vehicle or aircraft, help, and **Settings** (kept on the device): language, minimap, place names,
+speedometer, how many flight instruments, the pitch stick's direction, VR comfort. On phones everything but the modes,
+the clock and Places lives in that menu.
+
+**VR**: with a headset (WebXR, e.g. the Quest's browser) a VR button appears at the top and in the menu. In map mode
+you stand over the city as a giant, the city round you at hip height: the left stick walks, the right stick turns and,
+pushed or pulled, shrinks you down to street level or grows you until the whole map fits. Walking, the left stick
+walks the way you look. Driving and flying you sit behind the vehicle with the horizon kept level; triggers are gas and
+brake (or up and down), the grips change vehicle. On the left hand, Y is the next mode and X puts you back on the road
+or in the air. Turning is in steps and the view narrows while the world turns or speeds up; both can be switched off
+in the settings. The left wrist carries the minimap and what the buttons do.
 
 Keys 1, 2, 3, 4 switch modes. Touch screens and controllers are supported; the **?** button shows the controls for the
 device in hand.
 
 ## Documentation
 
+- [mobile/README.md](mobile/README.md): the Android and iOS app (`./bv mobile`)
 - [docs/viewer.md](docs/viewer.md): the viewer in detail: controls, vehicles, seasons and weather, URL parameters, code layout
 - [docs/data.md](docs/data.md): building the map: sources, build steps, how the data is fused, known limits
 - [docs/landmarks.md](docs/landmarks.md): the hand-built landmarks, their dimensions and photo sources

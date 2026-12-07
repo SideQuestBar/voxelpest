@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Phone app: the viewer and the whole map as an Android and iOS app (Capacitor, `mobile/`, `./bv mobile`), with a
+  workflow that builds both.
+- Viewer: VR mode (WebXR). A giant over the city in map mode, scaling down to street level; walking, driving and
+  flying with a level horizon, turning in steps, a comfort vignette, the controllers as a game controller, and the
+  minimap on the left wrist.
+- Viewer: a minimap with a compass, in a few flat tones (roads, buildings, green, water), turning with the view or
+  north up; a click on it in map mode flies there.
+- Viewer: a fighter jet (after the Gripen, in Hungarian colours) and a supercar.
+- Viewer: the game stands still while the menu is open.
+- Viewer: the aeroplanes fly anew: the stick asks for g, so turns are level and as tight as the speed allows, loops
+  and rolls work, a hard turn costs speed, and holding the stick back with no speed left stalls (a shake, then the
+  nose and a wing drop). With a controller the stick rolls all the way round, X and B are the rudder, the right
+  stick swings the camera, and the controller shakes in the stall.
+- Viewer: the aircraft's camera turns about the aircraft: it stays put on the screen in turns, at any speed and
+  while the camera is swung round it.
+- Viewer: the cars drift: the handbrake in a turn at speed breaks the rear loose, the throttle holds the slide.
+- Viewer: a menu behind a ☰ button with Settings kept on the device (language, minimap, place names, speedometer,
+  flight instruments, pitch direction, VR comfort). On phones the vehicles, the language, help and about moved into it.
+
+### Changed
+
+- Viewer: flying is easier and more forgiving. The plane banks to where the stick asks and levels when let go, holds
+  its nose through turns, slows down quickly with the throttle shut (flaps, airbrakes, wheel brakes) and lands on
+  kerbs and steps; the helicopter and the drone hold their height and slow down by themselves.
+- Viewer: the throttle or rotor power shows on a bar beside the instruments on every screen, landscape phones included.
+
+- Map: no more traffic lights.
+
+### Fixed
+
+- Viewer: the plane could no longer be pushed nose down once it flew slowly with its nose high, and looped backwards.
+- Viewer: the camera stayed tilted after switching from a banked aircraft to the map or to another aircraft.
+- Viewer: the map turned and zoomed about a point above or below the ground after moving or zooming; the pivot now
+  stays on the ground in the middle of the picture.
+
 ## [1.2.0] - 2026-11-26
 
 ### Added
