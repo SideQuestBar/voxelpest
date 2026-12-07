@@ -9,7 +9,7 @@ import type { Tiles } from './tiles';
 export type StreetKind = 'foot' | 'road' | 'bike';
 export interface Spot { x: number; y: number; z: number }
 
-const C = { NONE: 0, WATER: 1, SOFT: 2, TRACK: 3, ROAD: 4, CYCLE: 5, PAVE: 6 } as const;
+export const C = { NONE: 0, WATER: 1, SOFT: 2, TRACK: 3, ROAD: 4, CYCLE: 5, PAVE: 6 } as const;
 type Surface = (typeof C)[keyof typeof C];
 
 // scripts/style.py's ground colours; the palette rounds colours to 4 the way Python rounds (halves to even)
@@ -34,7 +34,7 @@ const roundHalfEven = (v: number) => { const f = Math.floor(v), d = v - f; retur
 const q4 = (v: number) => Math.min(255, roundHalfEven(v / 4) * 4);
 
 export class Streets {
-  private readonly cls: Uint8Array;            // per palette entry
+  readonly cls: Uint8Array;                    // per palette entry (the minimap reads it too: engine/relief.ts)
   private readonly soft: Uint8Array;           // leaves and fountain jets: not in the way
   private H = 0;                               // the window round the wished point, in cells each way
   private side = 0;

@@ -247,7 +247,21 @@ export class Tiles {
       .finally(() => { p.ready = true; p.t = performance.now(); this.fetching--; this.pump(); });
   }
 
-  private cut(t: Tile, p: { buf: ArrayBuffer | null }) {
+  // A tile's gzip for anyone but the meshers (the minimap and the relief: engine/relief.ts): from its bundle if that
+  // is in memory, else fetched (the browser's cache has it if the map asked before); null where the map has no tile
+  private readonly asked = new Map<string, Promise<ArrayBuffer | null>>();
+  raw(s: number, tx: number, ty: number): Promise<ArrayBuffer | null> {
+    const key = `${s}/${tx >> 1}_${ty >> 1}`, held = this.paks.get(key);
+    let p = held?.ready && held.buf ? Promise.resolve<ArrayBuffer | null>(held.buf) : this.asked.get(key);
+    if (!p) {
+      p = fetch(this.pakUrl(key)).then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
+      this.asked.set(key, p);
+      void p.then(() => setTimeout(() => this.asked.delete(key), 4000));
+    }
+    return p.then((buf) => this.cut({ tx, ty }, { buf }));
+  }
+
+  private cut(t: { tx: number; ty: number }, p: { buf: ArrayBuffer | null }) {
     if (!p.buf || p.buf.byteLength < 32) return null;
     const h = new Uint32Array(p.buf, 0, 8), k = ((t.ty & 1) << 1) | (t.tx & 1), off = h[2 * k], len = h[2 * k + 1];
     return len ? p.buf.slice(off, off + len) : null;
