@@ -1,10 +1,11 @@
-// What you can drive: the taxi, a Trabant 601, a Hungarian police Škoda, a MOL Bubi bike and a BKK bus. Sizes are
+// What you can drive: the taxi, a Trabant 601, a Hungarian police Škoda, a bicycle, a BKK bus and a supercar. Sizes are
 // the real ones in metres (x forward from the body's centre, z to the right); the handling is arcade, but each keeps its
-// character: the Trabant is slow to get going, the police car quick, the bike slow and nimble, the bus wide-turning.
+// character: the Trabant is slow to get going, the police car quick, the bike slow and nimble, the bus wide-turning,
+// the supercar far faster than any street here was built for.
 import { storage } from '../util';
 
-export type VehicleKind = 'taxi' | 'trabant' | 'police' | 'bubi' | 'bus';
-export const KINDS: VehicleKind[] = ['taxi', 'trabant', 'police', 'bubi', 'bus'];
+export type VehicleKind = 'taxi' | 'trabant' | 'police' | 'bubi' | 'bus' | 'super';
+export const KINDS: VehicleKind[] = ['taxi', 'trabant', 'police', 'super', 'bubi', 'bus'];
 
 export interface Spec {
   len: number;               // bumper to bumper
@@ -52,6 +53,10 @@ export const SPECS: Record<VehicleKind, Spec> = {
   bus: { len: 12.14, wid: 2.55, height: 3.0, axles: [3.26, -2.58], track: 2.0, r: 0.48, step: 0.7, vmax: 15, boost: 20, accel: 2.3,
     brake: 7, reverse: 4, turn: 8.6, grip: 6, lean: -0.012, cam: [16, 5.8, 2.4, 8], feel: { fov: 9, shake: 1.1 }, lamp: [6.05, 0.62],
     ground: 'road', exhaust: null },
+  // a mid-engined V10 wedge, 4.55 × 1.95 m and 1.17 m high: 0-100 in about 3 s, 220 km/h here, 315 with the boost
+  super: { len: 4.55, wid: 1.95, height: 1.2, axles: [1.32, -1.3], track: 1.66, r: 0.345, step: 0.7, vmax: 61, boost: 88, accel: 15,
+    brake: 28, reverse: 9, turn: 5.4, grip: 17, lean: -0.003, cam: [7.0, 2.25, 0.9, 6], feel: { fov: 20, shake: 1.3 }, lamp: [2.2, 0.55],
+    ground: 'road', exhaust: { at: [-2.31, 0.44, 0], dir: [-1, 0.04, 0], smoke: 'petrol' } },
 };
 
 const KEY = 'voxelpest-vehicle';

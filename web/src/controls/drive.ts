@@ -1,7 +1,9 @@
 // Driving round Budapest: arcade physics on the voxels for each vehicle of controls/vehicles.ts (the taxi, a Trabant,
-// a police car, a Bubi bike, a BKK bus). Throttle, brake and reverse, steering that tightens at low speed, the body
+// a police car, a bicycle, a BKK bus, a supercar). Throttle, brake and reverse, steering that tightens at low speed, the body
 // following the ground under its wheels (pitch and roll; the bike leans into its turns instead), kerbs taken in its
-// stride, walls bounced off, gravity off quay edges. A chase camera follows (controls/chase.ts: further back for the
+// stride, walls bounced off, gravity off quay edges. The cars drift: the handbrake (Space, A) in a turn at speed breaks
+// the rear loose, the car turns in faster than it changes course and slides sideways; the throttle keeps the slide
+// going, steering the other way and lifting off catch it. A chase camera follows (controls/chase.ts: further back for the
 // bus, close behind the bike; a drag or the right stick swings it round), exhaust puffs from the pipe
 // (controls/exhaust.ts), streaks flow past at speed (controls/streaks.ts); R puts it back on the nearest road. On a
 // controller: RT gas, LT brake and reverse, the left stick steers, A handbrake, B boost, Y back on the road.
@@ -33,6 +35,10 @@ export class Car {
   private readonly models = new Map<VehicleKind, Model>();
   private model: Model;
   private steer = 0;
+  course = 0;               // the way it moves: the heading, except in a slide (the camera follows this)
+  private sliding = false;
+  private slid = 0;         // seconds this slide has lasted
+  private bite = 60;        // how firmly the course follows the heading: at once, except just after a slide
   private vy = 0;
   private pitch = 0;
   private roll = 0;
@@ -61,6 +67,8 @@ export class Car {
   }
 
   get kmh() { return Math.abs(this.speed) * 3.6; }
+  // how far sideways it is going, radians (0: straight)
+  get drift() { return wrapPi(this.heading - this.course); }
 
   private use(k: VehicleKind) {
     let m = this.models.get(k);
@@ -84,6 +92,7 @@ export class Car {
     this.speed = clamp(this.speed, -this.spec.reverse, this.spec.vmax);
     this.steer = 0;
     this.lean = 0;
+    this.course = this.heading; this.sliding = false;
     if (on) {
       this.pose();
       if (!this.fits()) this.onReset?.();
@@ -93,6 +102,7 @@ export class Car {
   place(x: number, y: number, z: number, heading: number) {
     this.pos.set(x, y, z);
     this.heading = heading;
+    this.course = heading; this.sliding = false;
     this.speed = 0; this.vy = 0; this.steer = 0; this.lean = 0;
     this.last = { x, y, z, h: heading };
     this.pose();
@@ -159,7 +169,10 @@ export class Car {
     if (throttle > 0) this.speed += (this.speed < 0 ? sp.brake : sp.accel * (1 - Math.max(this.speed, 0) / vmax)) * th * dt;
     else if (throttle < 0) this.speed -= (this.speed > 0 ? sp.brake : sp.accel * 0.65) * th * dt;
     else this.speed *= Math.exp(-dt * (bike ? 0.25 : 0.35));
-    if (hand) this.speed *= Math.exp(-dt * 4);
+    // the handbrake: brakes hard in a straight line, less with the wheel turned, where it starts a slide
+    // the handbrake: brakes hard in a straight line; with the wheel turned it locks the rear and starts a slide
+    // instead, which costs little speed
+    if (hand) this.speed *= Math.exp(-dt * (bike ? 4 : this.sliding ? 0.12 : 4 - 3.7 * Math.min(Math.abs(steerIn) * 2, 1)));
     this.braking = (hand || (throttle < 0 && this.speed > 0.5)) && Math.abs(this.speed) > 0.1;
     if (this.speed > vmax) this.speed = Math.max(vmax, this.speed - 6 * dt);   // easing off the boost
     this.speed = clamp(this.speed, -sp.reverse, sp.boost);
@@ -167,22 +180,49 @@ export class Car {
     const [fa, ra] = sp.axles, wb = fa - ra;
     const maxSteer = Math.atan(wb / sp.turn) / (1 + Math.abs(this.speed) / sp.grip);
     this.steer += (steerIn * maxSteer - this.steer) * (1 - Math.exp(-dt * (bike ? 10 : 8)));
-    const turn = (this.speed / wb) * Math.tan(this.steer) * dt;
-    const h0 = this.heading;
-    this.heading = wrapPi(this.heading + turn);
-    // the next position, unless something is in the way: the bumper ahead (or behind, reversing), and anything along
-    // the sides or at the corners that was clear before this step
-    const f = new THREE.Vector2(Math.cos(this.heading), Math.sin(this.heading)), d = this.speed * dt;
-    const nx = this.pos.x + f.x * d, nz = this.pos.z + f.y * d;
-    const ahead = this.speed >= 0 ? sp.len / 2 : -sp.len / 2;
-    let hit = this.across().some((lz) => this.blockedAt(ahead, lz, this.heading, nx, nz));
-    if (!hit && d !== 0) {
-      hit = this.along().some(([lx, lz]) => this.blockedAt(lx, lz, this.heading, nx, nz) && !this.blockedAt(lx, lz, h0, this.pos.x, this.pos.z));
-    }
-    if (hit) {
-      this.speed = -this.speed * 0.25;
-      this.heading = h0;
-    } else {
+    // A slide starts with the handbrake in a turn at speed, and lasts while the car is sideways and the handbrake or
+    // the throttle is on. In it the car turns in half as fast again, but its course follows only as fast as the sliding
+    // tyres can push it (`slip` m/s²), and going sideways scrubs speed off
+    const off = wrapPi(this.heading - this.course);
+    if (!bike && hand && Math.abs(steerIn) > 0.25 && this.speed > 6) { if (!this.sliding) this.slid = 0; this.sliding = true; }
+    // (a tap of the handbrake is enough to start one; after it, the slide lasts while the throttle is on and the wheel turned)
+    else if (this.sliding && (this.speed < 3 || (this.slid > 0.3 && !hand && (Math.abs(off) < 0.12 || throttle < 0.3 || Math.abs(steerIn) < 0.2)))) { this.sliding = false; this.bite = 4; }
+    this.slid += dt;
+    this.bite = Math.min(60, this.bite + 70 * dt);
+    const slip = 7 + 0.5 * sp.grip;
+    if (this.sliding) this.speed *= Math.exp(-dt * 0.35 * Math.abs(Math.sin(off)));
+    const turn = (this.speed / wb) * Math.tan(this.steer) * dt * (this.sliding ? 1.15 : 1);
+    // The next position, unless something is in the way: the bumper ahead (or behind, reversing), and anything along
+    // the sides or at the corners that was clear before this step. In steps of 0.7 m at most: flat out the supercar
+    // covers three metres a frame, more than a wall is thick
+    const f = new THREE.Vector2(Math.cos(this.course), Math.sin(this.course));
+    const course0 = this.course;
+    const steps = clamp(Math.ceil(Math.abs(this.speed * dt) / 0.7), 1, 8), d = (this.speed * dt) / steps;
+    for (let n = 0; n < steps; n++) {
+      const h0 = this.heading;
+      this.heading = wrapPi(this.heading + turn / steps);
+      const e = wrapPi(this.heading - this.course), ds = dt / steps;
+      if (this.sliding) {
+        const rate = slip / Math.max(Math.abs(this.speed), 3);
+        this.course = wrapPi(this.course + clamp(e * 6, -rate, rate) * ds);
+        // never more than 40° sideways: past that the course is dragged round with the car
+        const e2 = wrapPi(this.heading - this.course);
+        if (Math.abs(e2) > 0.7) this.course = wrapPi(this.heading - Math.sign(e2) * 0.7);
+      } else this.course = wrapPi(this.course + e * (1 - Math.exp(-ds * this.bite)));
+      f.set(Math.cos(this.course), Math.sin(this.course));
+      const nx = this.pos.x + f.x * d, nz = this.pos.z + f.y * d;
+      const ahead = this.speed >= 0 ? sp.len / 2 : -sp.len / 2;
+      let hit = this.across().some((lz) => this.blockedAt(ahead, lz, this.heading, nx, nz));
+      if (!hit && d !== 0) {
+        hit = this.along().some(([lx, lz]) => this.blockedAt(lx, lz, this.heading, nx, nz) && !this.blockedAt(lx, lz, h0, this.pos.x, this.pos.z));
+      }
+      if (hit) {
+        this.speed = clamp(-this.speed * 0.25, -7, 7);
+        this.heading = h0;
+        this.course = h0; this.sliding = false;
+        f.set(Math.cos(h0), Math.sin(h0));
+        break;
+      }
       this.pos.x = nx; this.pos.z = nz;
     }
     // the ground under the wheels: four, or two in line for the bike
@@ -211,7 +251,7 @@ export class Car {
     if (this.vy === 0 && Math.abs(this.speed) > 1) this.last = { x: this.pos.x, y: this.pos.y, z: this.pos.z, h: this.heading };
     // pitch from the axles, roll from the sides; the bike leans into the turn, the others roll out of it a little
     const pT = Math.atan2(front - rear, wb), rT = bike ? 0 : Math.atan2((ys[1] + ys[3]) / 2 - (ys[0] + ys[2]) / 2, sp.track);
-    const lat = dt > 0 ? (this.speed * turn) / dt : 0;
+    const lat = dt > 0 ? (this.speed * wrapPi(this.course - course0)) / dt : 0;
     const leanT = bike ? clamp(Math.atan(lat / 9.81), -0.55, 0.55) : clamp(sp.lean * lat, -0.08, 0.08);
     const k = 1 - Math.exp(-dt * 10);
     this.pitch += (clamp(pT, -0.5, 0.5) - this.pitch) * k;

@@ -8,7 +8,7 @@ import { KINDS, saveKind, startKind, type VehicleKind } from '../controls/vehicl
 import { onLang, T } from '../i18n';
 import { $ } from '../util';
 
-const NAME = { taxi: 'vTaxi', trabant: 'vTrabant', police: 'vPolice', bubi: 'vBubi', bus: 'vBus' } as const;
+export const NAME = { taxi: 'vTaxi', trabant: 'vTrabant', police: 'vPolice', bubi: 'vBubi', bus: 'vBus', super: 'vSuper' } as const;
 
 export class VehiclePicker {
   private readonly root = $('#vehicles');

@@ -1,4 +1,4 @@
-// The five vehicles, built in code from the kit (controls/kit.ts) to their real sizes (controls/vehicles.ts): a few
+// The six vehicles, built in code from the kit (controls/kit.ts) to their real sizes (controls/vehicles.ts): a few
 // meshes each (one per material, the wheels instanced, the lettering on one small canvas), so recognisable at a glance
 // without costing draw calls. References: docs in README's "Drive" section.
 import * as THREE from 'three';
@@ -559,5 +559,46 @@ function bus() {
   return m;
 }
 
-const BUILD: Record<VehicleKind, () => Model> = { taxi, trabant, police, bubi, bus };
+// ------------------------------------------------------------------ the supercar: a low orange wedge, engine behind the seats
+function supercar() {
+  const k = new Kit(), M = mats(), s = SPECS.super, [fa, ra] = s.axles, ay = s.r, ar = 0.4, W = s.wid, BODY = 0xf2760f, CARBON = 0x17191b;
+  // the body from the side: a nose a hand over the road, one line up over the bonnet to the roof, the engine deck.
+  // The bonnet is low over the front wheel, so the bevel is a small one: the extrusion's flat side is the outline
+  // drawn in by the bevel, the arch grows by it and the bonnet's line comes down by it, and where the two met the
+  // side closed over the wheel (0.07 did: 5 cm of bonnet over the arch; 0.03 leaves it room)
+  const lower: P2[] = [
+    ...archedBottom(-2.2, 2.2, 0.17, ay, [[ra, ar], [fa, ar]]),
+    [2.275, 0.25], [2.27, 0.44], [2.05, 0.62], [1.25, 0.84], [-0.5, 0.86], [-1.85, 0.9], [-2.24, 0.86], [-2.275, 0.6], [-2.26, 0.3],
+  ];
+  k.profile(lower, W, M.paint, BODY, 0, 0.03);
+  k.box(4.2, 0.3, 1.2, M.matte, 0x1c1e20, 0, 0.36, 0);
+  const cabin: P2[] = [[1.3, 0.72], [0.28, 1.15], [-0.42, 1.17], [-1.75, 0.89], [-1.7, 0.8]];
+  k.profile(cabin, W - 0.4, M.paint, BODY, 0, 0.08);
+  k.slope([1.2, 0.85], [0.28, 1.15], W - 0.56, M.glass, 0x1a2329, [0.02, 0.04]);
+  k.slope([-0.42, 1.17], [-1.7, 0.9], W - 0.7, M.matte, CARBON, [0.06, 0.05]);            // the engine cover
+  for (let i = 0; i < 4; i++) k.slope([-0.62 - i * 0.26, 1.128 - i * 0.055], [-0.74 - i * 0.26, 1.103 - i * 0.055], W - 0.9, M.matte, 0x2c3033, [0, 0], 0.012);
+  k.mirror((sd) => {
+    const z = sd * ((W - 0.4) / 2 + 0.004), zo = sd * (W / 2 + 0.004);
+    k.side([[1.0, 0.87], [0.26, 1.11], [-0.4, 1.125], [-0.78, 0.9]], z, M.glass, 0x1a2329);
+    k.side([[-0.86, 0.84], [-0.52, 1.1], [-1.5, 0.9]], z, M.matte, CARBON);                 // the quarter panel behind the door
+    k.side([[-0.52, 0.34], [-0.4, 0.72], [-1.0, 0.76], [-0.86, 0.36]], zo, M.matte, 0x0e0f10); // the side intake
+    k.side([[1.0, 0.26], [1.0, 0.31], [-0.86, 0.31], [-0.86, 0.26]], zo, M.matte, CARBON);    // the sill
+    k.box(0.1, 0.07, 0.16, M.paint, BODY, 0.72, 0.9, sd * (W / 2 + 0.03));                    // mirror
+    // lamps: thin blades at the nose, a strip across the tail
+    k.box(0.3, 0.03, 0.24, M.lamp, 0xf4f6ff, 1.96, 0.659, sd * 0.66, 0, 0, -0.268);
+    k.box(0.04, 0.045, 0.56, M.tail, 0xc0181b, -2.27, 0.8, sd * 0.62);
+    k.box(0.05, 0.2, 0.5, M.matte, 0x0e0f10, 2.262, 0.33, sd * 0.62);                        // the nose's air intakes
+    k.cyl(0.055, 0.14, M.chrome, 0x8a8f94, -2.27, 0.44, sd * 0.13, 'x', 10);                  // the tailpipes
+    k.cyl(0.04, 0.142, M.matte, 0x0b0c0d, -2.27, 0.44, sd * 0.13, 'x', 10);
+    k.box(0.05, 0.14, 0.05, M.matte, CARBON, -2.05, 0.95, sd * 0.62);                        // the wing's posts
+  });
+  k.box(0.2, 0.035, 1.84, M.matte, CARBON, 2.2, 0.2, 0);                                      // splitter
+  k.box(0.06, 0.2, 1.5, M.matte, 0x0e0f10, -2.262, 0.4, 0);                                   // diffuser
+  k.box(0.34, 0.03, W - 0.2, M.matte, CARBON, -2.08, 1.03, 0, 0, 0, -0.1);                    // the wing
+  k.box(0.012, 0.1, 0.5, M.paint, PLATE, -2.283, 0.62, 0);
+  const m = new Model('super', k.build(), wheelGeo(s.r, 0.27, 0.25, 0x3a3d40, { holes: 5, dark: 0x0f1011, cap: 0.05 }), fourWheels('super', 1.2));
+  return m;
+}
+
+const BUILD: Record<VehicleKind, () => Model> = { taxi, trabant, police, bubi, bus, super: supercar };
 export const buildModel = (k: VehicleKind) => BUILD[k]();

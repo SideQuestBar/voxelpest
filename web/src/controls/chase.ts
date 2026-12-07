@@ -14,7 +14,9 @@ export const FOV = 62;
 const IDLE = 1.5;               // seconds without camera input before it recentres
 const LOW = 0.04, HIGH = 1.25;  // the camera's elevation round the vehicle, radians
 
-export interface Followed { readonly pos: THREE.Vector3; readonly heading: number; readonly speed: number; readonly spec: Spec }
+// course: the way it moves when that is not the way it points (a drift): the camera stays behind the movement, so the
+// car is seen going sideways
+export interface Followed { readonly pos: THREE.Vector3; readonly heading: number; readonly speed: number; readonly spec: Spec; readonly course?: number }
 
 export class Chase {
   yaw = 0;                // the swing round the vehicle: positive takes the camera to its left, looking right
@@ -94,7 +96,7 @@ export class Chase {
       const e = 1 - Math.exp(-dt * k);
       this.yaw -= this.yaw * e; this.pitch -= this.pitch * e;
     }
-    this.follow += wrapPi(v.heading - this.follow) * (1 - Math.exp(-dt * 4.5));
+    this.follow += wrapPi((v.course ?? v.heading) - this.follow) * (1 - Math.exp(-dt * 4.5));
     // hanging back as it pulls away, closing in as it brakes
     const acc = dt > 0 ? (v.speed - this.lastSpeed) / dt : 0;
     this.lastSpeed = v.speed;
