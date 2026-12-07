@@ -1956,8 +1956,9 @@ if MLY.exists():
     from scipy.spatial import cKDTree
     from aoi import WGS_TO_EOV, to_grid as grid_of
     BLUE = ("go-straight", "keep-", "turn-", "pass-on", "roundabout", "one-way", "mandatory")
-    KINDS = (("object--street-light", "light", 18.0), ("object--traffic-light--pedestrians", "pedsig", 15.0),
-             ("object--traffic-light--general", "signal", 15.0), ("object--bench", "bench", 6.0), ("object--trash-can", "bin", 10.0),
+    # (no traffic lights since December 2026: thin posts with a red voxel, they added nothing to the streets; the
+    # "signal" / "pedsig" branches below are left for whoever wants them back)
+    KINDS = (("object--street-light", "light", 18.0), ("object--bench", "bench", 6.0), ("object--trash-can", "bin", 10.0),
              ("object--bike-rack", "rack", 6.0), ("object--fire-hydrant", "hydrant", 8.0), ("regulatory--", "sign", 22.0),
              ("warning--", "sign_warn", 30.0), ("information--", "sign_blue", 30.0), ("marking--discrete--crosswalk-zebra", "zebra", 12.0))
     since = 1546300800000  # 2019-01-01: older sightings may be gone
