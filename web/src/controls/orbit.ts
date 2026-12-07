@@ -4,6 +4,9 @@
 // places, and touch gestures of its own, as map apps have them: one finger drags the city (the spot under the finger
 // stays under it, and a flick glides on), two fingers pinch to zoom and twist to turn round the point between them,
 // two fingers moving up or down together tilt; double-tap zooms in, a two-finger tap out.
+// The pivot (what the camera turns round, and what a zoom measures its distance to) is kept on the ground in the
+// middle of the picture: after a move or a zoom it slides along the line of sight to where that meets the ground
+// (`anchor`), so the view never turns round a point in the air above a valley or deep inside a hill.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { V3 } from '../meta';
@@ -31,6 +34,7 @@ export class MapControls {
   private lastTap = { t: 0, x: 0, y: 0 };
   private readonly ray = new THREE.Raycaster();
   private readonly ndc = new THREE.Vector2();
+  private turning = false;   // a mouse drag is turning the view: the pivot stays where it is
 
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly dom: HTMLElement, private readonly input: Input) {
     this.ctl = new OrbitControls(camera, dom);
@@ -38,6 +42,8 @@ export class MapControls {
       maxDistance: 9000, maxPolarAngle: Math.PI * 0.49, screenSpacePanning: false, zoomToCursor: true });
     this.ctl.touches = { ONE: null, TWO: null };  // touch is handled below
     this.ctl.addEventListener('start', () => { this.flight = null; this.glide.set(0, 0, 0); });
+    dom.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey) this.turning = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { this.turning = false; });
     // on the window, so a drag that starts on a place name or the bar's pin moves the map too (a tap still clicks them)
     addEventListener('pointerdown', (e) => this.down(e));
     addEventListener('pointermove', (e) => {
@@ -123,6 +129,32 @@ export class MapControls {
     let t = d.y < -1e-4 ? (h - o.y) / d.y : far;
     if (!(t > 0) || t > far) t = far;
     return o.clone().addScaledVector(d, t).setY(h);
+  }
+
+  // The pivot onto the ground under the middle of the picture: along the line of sight, so the camera neither moves
+  // nor turns; only its distance to the pivot changes. Not while the view is being turned (the pivot is what it turns
+  // round), nor on a flight to a place (that sets both), nor looking at the horizon (no ground there within reach)
+  private anchor() {
+    const pad = this.input.pad;
+    if (this.flight || this.turning || this.fingers.size || pad.rx || pad.ry) return;
+    const cam = this.camera.position, tgt = this.ctl.target;
+    const dx = tgt.x - cam.x, dy = tgt.y - cam.y, dz = tgt.z - cam.z, r = Math.hypot(dx, dy, dz);
+    if (r < 1e-3 || dy / r > -0.06) return;
+    const ux = dx / r, uy = dy / r, uz = dz / r;
+    const over = (t: number) => cam.y + uy * t - this.floor(cam.x + ux * t, cam.z + uz * t);
+    if (over(0) <= 0) return;
+    const max = Math.min(this.ctl.maxDistance, Math.max(4 * r, 600));
+    let t0 = 0, t1 = 0, hit = false;
+    for (let k = 0; k < 200 && t1 < max; k++) {
+      const h = over(t1);
+      if (h <= 0) { hit = true; break; }
+      t0 = t1;
+      t1 += Math.max(1.5, h * 0.45);
+    }
+    if (!hit) return;
+    for (let k = 0; k < 7; k++) { const m = (t0 + t1) / 2; if (over(m) > 0) t0 = m; else t1 = m; }
+    const t = clamp(t1, this.ctl.minDistance, this.ctl.maxDistance);
+    if (Math.abs(t - r) > 0.2) tgt.set(cam.x + ux * t, cam.y + uy * t, cam.z + uz * t);
   }
 
   private shift(d: THREE.Vector3) {
@@ -226,6 +258,7 @@ export class MapControls {
         this.glide.set(0, 0, 0);
       }
     }
+    this.anchor();
     this.ctl.update();
   }
 }
