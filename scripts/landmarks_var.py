@@ -75,11 +75,15 @@ def palace(S, ctx, plan):
         z = np.where(court, 2.0, roof)
         col = np.where(court, np.where(np.mod(f_["s"], 4.0) < 0.4, frame, glass),
                        np.where(np.mod(np.floor(f_["s"] / 1.5), 2) == 0, cu, cu2))
-        return np.where(inside & (hw >= 0.0) & (hw < z + 0.5) & (hw >= z - 0.6), col, 0)
+        o = np.where(inside & (hw >= 0.0) & (hw < z + 0.5) & (hw >= z - 0.6), col, 0)
+        # the copper roofs' inner face down to the glazing: without it the glass hung in the air inside them
+        return np.where((d > 11.0) & (d <= 11.7) & (hw >= 1.4) & (hw < top + 0.5), cu2, o)
     Sx = painted(S, gr, b0 + E, top + 6.0, carve, lower=0.4)
     Sx.mode = "carve"
     painted(S, gr, b0 + E, top + 1.0, fn, lower=-0.6)
     for x, y in PAVILIONS:
+        if not g.contains(shapely.Point(x, y)):  # two of them stood in the air west of the palace
+            continue
         fp = Frame(x, y, b0 + E, 0.0)
         S.add(Box(fp, -6.0, 6.0, -6.0, 6.0, -0.6, 1.2, cu2))
         S.add(Lathe(fp, 1.2, 7.5, dome(6.4, 1.4, 1.0), cu, n=4, rot=math.pi / 4))

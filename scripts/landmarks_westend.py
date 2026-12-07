@@ -485,7 +485,7 @@ def westend(S, ctx, plan):
         fr = Frame(xa, y_, b0 + PARK_LV[-1], math.pi / 2)
         S.add(Slab(fr, 0.0, 5.5, -(xb - xa), 0.0, lambda u: 3.3 - 0.12 * u, -0.6, 0.0, pv_col))
         for x_ in np.arange(xa + 2.0, xb, 9.0):
-            S.add(Box(Frame(x_, y_ + 2.75, b0 + PARK_LV[-1]), -0.2, 0.2, -0.2, 0.2, 0, 2.8, steel))
+            S.add(Box(Frame(x_, y_ + 2.75, b0 + PARK_LV[-1]), -0.3, 0.3, -0.3, 0.3, 0, 2.8, steel))  # 0.6: a 0.4 m post can miss every voxel centre
 
     # the glass roof over the passage from the station
     if PASSAGE in area:

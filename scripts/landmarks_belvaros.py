@@ -6,6 +6,8 @@ from the Esri aerial and street photos (docs/landmarks.md)."""
 import math
 
 import numpy as np
+import shapely
+import shapely.ops
 
 from landmarks import WINDOW, Arch, Box, Frame, Lathe, cone, cyl, dome, onion, rect_of, zsolnay
 from landmarks_city import base_under, statue
@@ -51,7 +53,15 @@ def inward(g, p, by):
     """a point `by` m in from the corner p along the diagonal towards the centroid."""
     c = np.array(g.centroid.coords[0])
     d = c - p
-    return p + d / max(np.linalg.norm(d), 1e-6) * by
+    q = p + d / max(np.linalg.norm(d), 1e-6) * by
+    # p is often a corner of the outline's bounding rectangle, and where the outline's own corner is cut away the
+    # point was still off the building: the Gresham's and the Exchange's corner domes and the Academy's statues hung
+    # in the air beside their walls. So: the nearest point that far inside the outline itself
+    core = g.buffer(-0.6 * by)
+    if not core.is_empty and not core.contains(shapely.Point(q)):
+        n_ = shapely.ops.nearest_points(core, shapely.Point(q))[0]
+        q = np.array([n_.x, n_.y])
+    return q
 
 
 def helm(S, ft, w0, r, kind, col, col2, gold, n=8):

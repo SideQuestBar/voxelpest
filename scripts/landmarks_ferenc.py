@@ -115,6 +115,8 @@ def budapest_park(S, ctx, plan):
         for sv in (-1, 1):  # side screens and the sound wings flown beside the stage
             S.add(Box(fr, hu - 4.0, hu - 2.8, sv * (hv - 1.0) - 0.6, sv * (hv - 1.0) + 0.6, 1.8, 15.6, black))
             S.add(Box(fr, hu - 1.0, hu + 1.0, sv * (hv + 2.8) - 1.1, sv * (hv + 2.8) + 1.1, 6.0, 14.5, black2))
+            a_, b_ = sorted((sv * hv, sv * (hv + 3.9)))  # the arm each wing hangs from
+            S.add(Box(fr, hu - 0.5, hu + 0.5, a_, b_, 14.5, 15.6, black))
         for u in np.arange(-hu + 2, hu - 1, 3.0):  # lighting trusses under the roof
             S.add(Box(fr, u - 0.2, u + 0.2, -hv + 1, hv - 1, 14.6, 15.2, grey))
     if PARK_VIP in area:

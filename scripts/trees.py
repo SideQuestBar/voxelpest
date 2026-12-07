@@ -26,6 +26,8 @@ from scipy import ndimage
 
 from style import BARK_IDS, FOLIAGE_IDS
 
+_S26 = np.ones((3, 3, 3), bool)
+
 MAPLE, LIME, ASH, ROBINIA, OAK, CHESTNUT, BEECH, BIRCH, ROWAN, LARCH, WILLOW, ALDER, OTHER, CONIFER, PLANE = range(1, 16)
 CLASS_NAMES = ["none", "maple", "lime", "ash", "robinia", "oak", "chestnut", "beech/hornbeam", "birch", "rowan", "larch",
                "willow", "alder", "other deciduous", "conifer", "plane"]
@@ -406,6 +408,7 @@ class Forest:
         ctx: per-tree arrays island, park, wood, buda (bool), d_water, d_bld (m), away (unit vectors from buildings)."""
         N = len(x)
         self.N, self.F = N, F
+        self.loose = 0  # wood voxels draw() left out: not joined to their trunk
         qa, qb = np.round(np.asarray(x) * 4).astype(np.int64), np.round(np.asarray(y) * 4).astype(np.int64)
         oid = np.array([i or 0 for i in ids], np.int64)
         has = oid > 0
@@ -553,11 +556,13 @@ class Forest:
     def cache_mb(self):
         return sum(c.lz.nbytes * 3 + c.shade.nbytes + c.wz.nbytes * 3 + c.fy.nbytes * 3 for c in self.cache.values()) / 2 ** 20
 
-    def draw(self, vol, ks, r0, c0, roadw):
+    def draw(self, vol, ks, r0, c0, road):
         """the trees ks into vol (z, rows r0.., cols c0..): all the wood first, then the leaves, each into empty voxels.
-        Over a road (roadw) nothing but the trunk comes lower than 4.5 m above the trunk's foot."""
+        Over a road (road(rows, cols) -> bool, anywhere on the map) nothing but the trunk comes lower than 4.5 m above
+        the trunk's foot."""
         H, R_, C_ = vol.shape
         clear = int(4.5 * self.F)
+        roadw = road(np.arange(r0, r0 + R_)[:, None], np.arange(c0, c0 + C_)[None, :])
         for k in ks:
             sp = SPECIES[NAMES[self.sp[k]]]
             cr = self.crown(k)
@@ -570,9 +575,20 @@ class Forest:
             Y = np.concatenate([np.full(len(tz), b) for _, b in trunk] + [cy + dy])
             Z = np.concatenate([tz] * len(trunk) + [gz + bv + cr.wz.astype(np.int32)])
             limb = np.arange(len(X)) >= len(tz) * len(trunk)
-            ok = (X >= c0) & (X < c0 + C_) & (Y >= r0) & (Y < r0 + R_) & (Z >= 0) & (Z < H)
+            ok = ~(limb & (Z < gz + clear))
+            ok[~ok] = ~road(Y[~ok], X[~ok])
             X, Y, Z, limb = X[ok], Y[ok], Z[ok], limb[ok]
-            ok = ~(limb & roadw[Y - r0, X - c0] & (Z < gz + clear))
+            # only the wood that hangs together with the trunk: a limb cut off over a road, or a crown's loose
+            # twig, hung in the air once the leaves fell (the same in every window: decided before the window's cut)
+            x0, y0, z0 = X.min() - 1, Y.min() - 1, Z.min() - 1
+            box = np.zeros((X.max() - x0 + 2, Y.max() - y0 + 2, Z.max() - z0 + 2), bool)
+            box[X - x0, Y - y0, Z - z0] = True
+            lab, _ = ndimage.label(box, structure=_S26)
+            t_ = lab[cx - x0, cy - y0, gz - z0] if len(tz) else 0
+            ok = lab[X - x0, Y - y0, Z - z0] == t_ if t_ else np.ones(len(X), bool)
+            self.loose += int((~ok).sum())
+            X, Y, Z = X[ok], Y[ok], Z[ok]
+            ok = (X >= c0) & (X < c0 + C_) & (Y >= r0) & (Y < r0 + R_) & (Z >= 0) & (Z < H)
             X, Y, Z = X[ok], Y[ok], Z[ok]
             ids = BARK_IDS[sp.bark]
             col = np.array(ids, np.uint16)[(vhash(X, Y, Z) * len(ids) * 0.999).astype(int)]

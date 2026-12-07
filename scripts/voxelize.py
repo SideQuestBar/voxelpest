@@ -622,7 +622,9 @@ def fuse(f):
         # levels=4 + min_level=3 is one storey on top of three missing ones
         minh = minlv * fh
         lv_from_ground = bool(lv and lv > minlv)
-    if b == "roof" and not minh:
+    canopy = b in ("roof", "carport", "canopy") or t.get("building:part") in ("roof", "carport", "canopy")
+    minh_tag = bool(minh)
+    if canopy and not minh:
         minh = 3.0
     if H_tag and H_tag > minh:
         H, src = H_tag, "tag"
@@ -651,6 +653,14 @@ def fuse(f):
         if rh is None:
             rh = min(6.0, 0.28 * (H - minh)) if sh != 3 else None
         E = H - (rh or 0)
+    if canopy and not minh_tag:
+        # a canopy is a plate, a metre thick under its roof shape, not a block from 3 m up to whatever was measured
+        # (which beside a taller building is that building: Kálvin tér's metro roof came out 31 m high)
+        if src in ("measured", "default"):
+            H = min(H, 8.0 if f["area"] > 300 else 5.5)
+        H = max(H, 3.0 + (rh or 0))
+        E = H - (rh or 0)
+        minh = E - 1.0
     f.update(H=float(H), E=float(max(E, minh + 0.5)), minh=float(minh), shape=sh, rshape=rs, src=src, rh_tagged=rh is not None)
     # colours and materials
     hsh = stable_hash(f["id"])
@@ -825,6 +835,52 @@ wc[m] = pw[i]
 rc[m] = arr(parts, "roof", np.uint16)[i]
 fid[m] = -i
 bmask = (ob > 0) | (pb > 0)
+# What stays up stands on something: a canopy or a raised building that no standing building holds gets posts (OSM's
+# building=roof is the roof alone: petrol stations, bus shelters, market roofs hung in the air, 209 of them over 8 m3
+# by scripts/floating.py). Held: a cell of it beside a standing building's cell whose roof reaches its underside.
+POSTS = []  # (x, y) fine cells: build() stands a post there from the ground to the underside
+_fl = bot > 0
+_lab, _n = ndimage.label(_fl, structure=np.ones((3, 3), bool))
+if _n:
+    _stand = np.where(bmask & ~_fl, top, 0)
+    _hold = _fl & (ndimage.maximum_filter(_stand, 3) >= bot - 1.0)
+    _held = np.zeros(_n + 1, bool)
+    _held[1:] = ndimage.maximum(_hold, _lab, np.arange(1, _n + 1)) > 0
+    _nf = 0
+    for f in feats:
+        if f["minh"] <= 0 or not f.get("floats"):
+            continue
+        rr, cc = cells_of(f["geom"])
+        k = _fl[rr, cc]
+        if not k.any() or _held[_lab[rr[k], cc[k]]].any():
+            continue
+        inner = f["geom"].buffer(-0.6)
+        if inner.is_empty:
+            inner = f["geom"].representative_point().buffer(0.1)
+        cand = []
+        for poly in getattr(inner, "geoms", [inner]):
+            ring = poly.exterior.simplify(0.8)
+            cand += list(ring.coords[:-1])
+            n_ = max(int(ring.length // 7), 1)
+            cand += [ring.interpolate(i * ring.length / n_).coords[0] for i in range(n_)]
+        if f["area"] > 400:  # a big roof needs posts under its middle too
+            core = f["geom"].buffer(-6)
+            x0_, y0_, x1_, y1_ = f["geom"].bounds
+            gx, gy = np.meshgrid(np.arange(x0_ + 6, x1_, 12.0), np.arange(y0_ + 6, y1_, 12.0))
+            ins = shapely.contains_xy(core, gx.ravel(), gy.ravel()) if not core.is_empty else np.zeros(gx.size, bool)
+            cand += list(zip(gx.ravel()[ins], gy.ravel()[ins]))
+        kept = []
+        for x_, y_ in cand:
+            if 0 <= x_ < W and 0 <= y_ < D and all(math.hypot(x_ - a, y_ - b) >= 4.0 for a, b in kept):
+                kept.append((x_, y_))
+        clear = [(x_, y_) for x_, y_ in kept if not road[int(y_), int(x_)] and not water[int(y_), int(x_)]]
+        if len(clear) < 2:  # all of it over a road (a petrol station's forecourt): on the road then
+            clear = [(x_, y_) for x_, y_ in kept if not water[int(y_), int(x_)]] or kept
+        POSTS += [(int(x_ * F), int(y_ * F)) for x_, y_ in clear]
+        _nf += 1
+    note(f"canopies and raised buildings nothing holds: {_nf}, on {len(POSTS)} posts")
+POSTa = np.array(POSTS, np.int32).reshape(-1, 2)
+del _fl, _lab
 held = bmask | mask_of(LMK.ground_cover)  # and the outlines landmarks replace but keep: no green, trees or open ground
 shp = np.where(pb > 0, psh[pb], osh[ob])
 # flat roofs over 150 m2 get a 1 m parapet in the wall's colour
@@ -1845,10 +1901,14 @@ PV = []  # (x, y, z, palette) in 0.5 m voxels
 lamps = []  # (x, y, z) of every lamp head in metres, for the light pools at night
 
 
+LAMP_POSTS = []  # (x, y, z0, n): build() sets a post down whose foot ends up in the air (a deck not drawn, a dug road)
+
+
 def lamp_post(xf, yf, z0, height=5.0):
     n = int(round(height * F))
     PV.extend((xf, yf, z, C["pole"]) for z in range(z0, z0 + n))
     PV.append((xf, yf, z0 + n, C["lamp"]))
+    LAMP_POSTS.append((xf, yf, z0, n))
     lamps.append([round((xf + 0.5) / F, 1), round((yf + 0.5) / F, 1), round((z0 + n) / F, 1)])
 
 
@@ -2009,6 +2069,7 @@ LMS = landmarks.build(dict(F=F, BASE=BASE, WL=WL, G=G, gfine_at=gfine_at, feats=
                            W=W, D=D, note=note, lamp_post=lamp_post, plan=LMK, theta=THETA, river=river, road=road,
                            deck_top=lambda x, y: float(dzf[int(y), int(x)]) if dzf[int(y), int(x)] > 0 else None))
 PVa = np.array(PV + LMS.points, np.int32).reshape(-1, 4)
+LPa = np.array(LAMP_POSTS, np.int32).reshape(-1, 4)
 pv_bin = defaultdict(list)
 for k, (x, y, z, p) in enumerate(PVa):
     pv_bin[(y // 128, x // 128)].append(k)
@@ -2224,6 +2285,10 @@ def build(r0, r1, c0, c1):
         cr, cc_, cz, ccol = cr[k], cc_[k], cz[k], ccol[k]
         free_ = vol[cz, cr, cc_] == 0
         vol[cz[free_], cr[free_], cc_[free_]] = ccol[free_]
+        kp = (POSTa[:, 0] >= c0) & (POSTa[:, 0] < c1) & (POSTa[:, 1] >= r0) & (POSTa[:, 1] < r1)
+        for x_, y_ in POSTa[kp] - (c0, r0):  # posts under the canopies nothing else holds
+            if a1[y_, x_] > 0 and a0[y_, x_] > gg[y_, x_]:
+                vol[gg[y_, x_]:a0[y_, x_], y_, x_] = C["pole"]
     if pz.any():
         vol = np.where((z >= gg) & (z < pz), near(pcol, r0, r1, c0, c1), vol)
     if dt is not None:
@@ -2235,12 +2300,24 @@ def build(r0, r1, c0, c1):
             k = zz < H
             vol[zz[k], rr_[k], cc_[k]] = C["fence"]
     if tb_:
-        FOREST.draw(vol, tb_, r0, c0, ROADLUT[gcol[r0:r1, c0:c1]])
+        FOREST.draw(vol, tb_, r0, c0, lambda Y, X: ROADLUT[gcol[np.clip(Y, 0, DF - 1), np.clip(X, 0, WF - 1)]])
     if len(pts):
         k = pts[:, 2] < H
         vol[pts[k, 2], pts[k, 1] - r0, pts[k, 0] - c0] = pts[k, 3]
     LMS.apply(vol, r0, r1, c0, c1)
     carve_underpasses(vol, r0, r1, c0, c1, gg)
+    kl = (LPa[:, 0] >= c0) & (LPa[:, 0] < c1) & (LPa[:, 1] >= r0) & (LPa[:, 1] < r1)
+    for x_, y_, z0_, n_ in LPa[kl]:  # a lamp post with nothing under its foot comes down to what there is
+        x_, y_ = x_ - c0, y_ - r0
+        if z0_ < 1 or z0_ + n_ >= H or vol[z0_ - 1, y_, x_] != 0 or vol[z0_ + n_, y_, x_] != C["lamp"]:
+            continue
+        below = np.flatnonzero(vol[:z0_, y_, x_])
+        zn = int(below[-1]) + 1 if len(below) else 0
+        own = (vol[z0_:z0_ + n_ + 1, y_, x_] == C["pole"]) | (vol[z0_:z0_ + n_ + 1, y_, x_] == C["lamp"])
+        vol[z0_:z0_ + n_ + 1, y_, x_][own] = 0
+        seg = vol[zn:zn + n_ + 1, y_, x_]
+        seg[:n_][seg[:n_] == 0] = C["pole"]
+        seg[n_] = C["lamp"]
     if tunnel_tree is not None:  # carve the tunnels, with a road (or track) floor
         for k in tunnel_tree.query(box(c0 / F, r0 / F, c1 / F, r1 / F), predicate="intersects"):
             tn = tunnels[k]

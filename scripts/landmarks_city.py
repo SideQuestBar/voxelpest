@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 import shapely
+import shapely.ops
 from shapely.geometry import LineString, Point
 
 import landmarks as LM
@@ -765,6 +766,10 @@ def szechenyi(S, ctx, plan):
 
     def dome_at(u, v, r, top_r=None, col=slate):
         fd = fr.at(u, v)
+        core = g.buffer(-0.8 * r)  # on the building: a court dome placed from the court's extent hung over the street
+        if not core.is_empty and not core.contains(Point(fd.ox, fd.oy)):
+            n_ = shapely.ops.nearest_points(core, Point(fd.ox, fd.oy))[0]
+            fd = Frame(n_.x, n_.y, fd.oz, fd.ang)
         S.add(Lathe(fd, HW - 1.0, HW + 3.4, cyl(r), stone, n=16))
         for k in range(8):
             S.add(Arch(fd.at(turn=TAU * k / 8), r - 0.6, r + 0.3, 0, 0.55, HW + 0.4, HW + 2.2, win, mode="paint", targets=[stone]))

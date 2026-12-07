@@ -167,7 +167,7 @@ def theatre(S, ctx, plan):
             z = E + np.minimum(d, 12.0) * 0.9
             step = np.floor(z / 1.5) * 1.5
             roof = np.where(np.mod(s, 3.0) < 0.3, frame, glass)
-            return np.where(inside & (hw >= E - 0.6) & (hw < step) & (hw >= step - 1.0), roof, o)
+            return np.where(inside & (hw >= E - 0.6) & (hw < step) & (hw >= step - 1.5), roof, o)  # 1.5: each tier's riser too
         painted(S, g, b0, E + 12.0, fn)
     g = area(ctx, ZIGGURAT)
     if g is not None:
@@ -229,7 +229,8 @@ def works(S, ctx, plan):
             u = f["X"] * ca + f["Y"] * sa
             saw = E + 3.0 * np.mod(u, 8.0) / 8.0
             col = np.where(np.mod(u, 8.0) > 6.2, glass, roof)
-            return np.where(inside & (hw >= E - 0.6) & (hw < saw) & (hw >= saw - 1.0), col, o)
+            face = np.mod(u, 8.0) > 7.4  # each tooth's upright glass face, down to the next tooth's foot
+            return np.where(inside & (hw >= E - 0.6) & (hw < saw) & ((hw >= saw - 1.0) | face), col, o)
         painted(S, g, b0, E + 3.2, fn)
 
 
