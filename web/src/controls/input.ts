@@ -29,6 +29,8 @@ export class Input {
   private origin = { x: 0, y: 0 };
   private last = { x: 0, y: 0 };
   private lastTap = 0;
+  // a VR session's controllers stand in for a game controller while it runs (vr.ts)
+  xr: XRSession | null = null;
 
   constructor(touchRoot: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -109,9 +111,35 @@ export class Input {
   }
 
   // read the controller once a frame (the browser only reports one after a button has been pressed on it)
+  // Two VR controllers as one standard pad: the thumbsticks are the sticks, the triggers the triggers, the grips the
+  // bumpers; A and B on the right hand; on the left, X is the pad's Y (back on the road, back in the air) and Y its
+  // View (the next mode); pressing a stick is pressing it
+  private xrPad(): boolean {
+    let L: Gamepad | null = null, R: Gamepad | null = null;
+    for (const src of this.xr?.inputSources ?? []) {
+      if (!src.gamepad) continue;
+      if (src.handedness === 'left') L = src.gamepad;
+      else if (src.handedness === 'right') R = src.gamepad;
+    }
+    if (!L && !R) return false;
+    const p = this.pad, ax = (g: Gamepad | null, i: number) => g?.axes[i] ?? 0, b = (g: Gamepad | null, i: number) => !!g?.buttons[i]?.pressed;
+    const val = (g: Gamepad | null) => { const v = g?.buttons[0]?.value ?? 0; return v < 0.06 ? 0 : v; };
+    [p.lx, p.ly] = stick(ax(L, 2), ax(L, 3));
+    [p.rx, p.ry] = stick(ax(R, 2), ax(R, 3));
+    p.lt = val(L); p.rt = val(R);
+    const held: boolean[] = [];
+    held[PAD.A] = b(R, 4); held[PAD.B] = b(R, 5); held[PAD.Y] = b(L, 4); held[PAD.VIEW] = b(L, 5);
+    held[PAD.LB] = b(L, 1); held[PAD.RB] = b(R, 1); held[PAD.LS] = b(L, 3); held[PAD.RS] = b(R, 3);
+    p.held = this.real = held;
+    if (!p.on) { p.on = true; this.onPad?.(true); }
+    return true;
+  }
+
   poll() {
-    const p = this.pad, g = this.gamepad();
+    const p = this.pad;
     this.prevHeld = this.real;
+    if (this.xr && this.xrPad()) return;
+    const g = this.gamepad();
     if (!g) {
       Object.assign(p, { on: false, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, held: (this.real = []) });
       return;
@@ -123,6 +151,18 @@ export class Input {
     p.lt = trig(PAD.LT); p.rt = trig(PAD.RT);
     p.held = this.real = g.buttons.map((b) => b.pressed);
     if (!p.on) { p.on = true; this.onPad?.(true); }
+  }
+
+  // a shake in the hands, where the controller has motors: the heavy one and the fine one, 0..1; a tenth of a second,
+  // so it is called again while it lasts
+  private shook = 0;
+  rumble(strong: number, weak: number) {
+    const now = performance.now();
+    if (now - this.shook < 90 || this.xr || !this.pad.on) return;
+    const act = (this.gamepad() as unknown as { vibrationActuator?: { playEffect?(kind: string, o: object): Promise<unknown> } } | null)?.vibrationActuator;
+    if (!act?.playEffect) return;
+    this.shook = now;
+    void act.playEffect('dual-rumble', { duration: 130, strongMagnitude: Math.min(1, Math.max(0, strong)), weakMagnitude: Math.min(1, Math.max(0, weak)) }).catch(() => {});
   }
 
   // a controller button that went down since the last frame
