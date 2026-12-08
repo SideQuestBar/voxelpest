@@ -92,6 +92,20 @@ body.tiles-loading #status .blocks i { animation: tb-hop .9s ease-in-out infinit
 #places-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; }
 #places-list button { width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; }
 #places-list button:hover { background: #fff; }
+#places-list .pl-head, #places-list .pl-none { padding: 7px 8px 3px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
+#places-list .pl-none { text-transform: none; letter-spacing: 0; font-size: inherit; }
+#places-list .pl-addr { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#places-list .pl-addr small { opacity: .6; white-space: nowrap; }
+#addr-pin { position: absolute; z-index: 1; left: 0; top: 0; display: flex; flex-direction: column; align-items: center;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); pointer-events: none; }
+#addr-pin span { display: flex; align-items: stretch; border-radius: 6px; overflow: hidden; background: var(--ink); pointer-events: auto; }
+#addr-pin button { border: 0; background: none; color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; padding: 4px 8px; cursor: pointer;
+  touch-action: none; }
+#addr-pin .x { padding: 4px 8px 4px 6px; font-size: 14px; line-height: 1; opacity: .7; border-left: 1px solid rgba(255,255,255,.2); }
+#addr-pin .x:hover { opacity: 1; }
+#addr-pin::after { content: ""; display: block; width: 2px; height: 22px; background: var(--ink); }
+#addr-pin::before { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+  background: var(--ink); border: 1.5px solid #fff; box-sizing: border-box; }
 .bar-go { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid #14152b;
   background: #282949; color: #ffc948; font-weight: 600; text-align: left; }
 .bar-go img { height: 24px; }
@@ -491,7 +505,7 @@ body.nolink #mc-panel .legal a:not([href]) { color: inherit; }
 body:not([data-mode="map"]) .label { pointer-events: none; }
 
 body.noui #top, body.noui #places, body.noui #bar, body.noui #labels, body.noui #promo, body.noui #sq-pin, body.noui #hud, body.noui #status,
-body.noui #locate, body.noui #me-pin, body.nopromo #promo, body.nopromo #sq-pin { display: none; }
+body.noui #locate, body.noui #me-pin, body.noui #addr-pin, body.nopromo #promo, body.nopromo #sq-pin { display: none; }
 
 /* phones (and landscape phones): icons for the modes, one compact row at the bottom with the places beside it */
 @media (max-width: 700px), (max-height: 500px) {

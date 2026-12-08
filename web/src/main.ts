@@ -30,6 +30,8 @@ import { fullscreenButton } from './ui/fullscreen';
 import { padCursor } from './ui/cursor';
 import { Labels } from './ui/labels';
 import { Locate } from './ui/locate';
+import { Pin } from './ui/pin';
+import type { Place } from './addresses';
 import { Menu, type MenuRow } from './ui/menu';
 import { Minimap } from './ui/minimap';
 import { Promo } from './ui/promo';
@@ -149,6 +151,7 @@ const dateData = () => { const d = dateOf(day); return { date: `${two(d.getUTCMo
 const ui = new Ui(meta, {
   mode: (m) => setMode(m),
   place: (k) => goView(k),
+  address: (p) => goAddress(p),
   bar: () => goBar(),
   hour: (h) => { manual(); hour = h; ui.setHour(h); trackSoon('time', timeData(), 8000); },
   date: (d) => { manual(); setDay(d); trackSoon('date', dateData(), 8000); },
@@ -281,6 +284,32 @@ const locate = new Locate(meta, scene, {
   walk: (x, z) => { void setMode('walk', { x, z, heading: Math.atan2(z - camera.position.z, x - camera.position.x) }); },
   toast: (t) => ui.toast(t),
 });
+// an address from the search: a pin over it; the map flies there from the side it is seen from, a walker, driver or
+// pilot goes to the street nearest to it
+const pin = new Pin((x, z) => { if (mode === 'map') void setMode('walk', { x, z, heading: Math.atan2(z - camera.position.z, x - camera.position.x) }); });
+function goAddress(p: Place) {
+  track('address', { house: p.house });   // that one was chosen, never which
+  const y = groundAt(p.x, p.z);
+  pin.set(p.name, p.x, y, p.z);
+  redraw = true;
+  // the roof, when the pin stands in a house: known once the finest tile under it is in
+  const s = tiles.levels[tiles.levels.length - 1], L = tiles.N * s * meta.vox;
+  void tiles.ready(s, Math.floor(p.x / L), Math.floor(p.z / L)).then(() => {
+    if (pin.x !== p.x || pin.z !== p.z) return;
+    const col = world.column(p.x, p.z);
+    let top = world.groundAt(p.x, p.z) ?? y;
+    if (col) for (let k = 0; k < col.length; k += 3) top = Math.max(top, col[k + 1]);
+    pin.lift(top);
+    redraw = true;
+  });
+  if (mode !== 'map') {
+    const h = here();
+    void setMode(mode, { x: p.x, z: p.z, heading: Math.atan2(p.z - h.z, p.x - h.x) });
+    return;
+  }
+  const d = new THREE.Vector3().subVectors(camera.position, map.ctl.target).setY(0).normalize(), k = p.house ? 170 : 330;
+  map.flyTo([p.x + d.x * k, y + k * 0.8, p.z + d.z * k], [p.x, y, p.z]);
+}
 const vehicles = new VehiclePicker(car, input, (text) => ui.toast(text));
 const flyHud = new FlyHud(flyer, input, (text) => ui.toast(text));
 // the minimap, with its compass; a click on it in map mode flies there, the view kept as it is
@@ -693,6 +722,7 @@ function frame(now: number) {
   labels.update(camera, vw, vh, mode === 'map' ? 1 : 0.3);
   promo.update(camera, vw, vh);
   locate.update(camera, vw, vh);
+  pin.update(camera, vw, vh);
   if (shown) ui.tiles(tiles.loading, tiles.meshed);
   else loader?.progress(0.2 + 0.8 * (tiles.meshed / Math.max(tiles.meshed + tiles.loading, 1)), T().loadingCity(tiles.meshed, tiles.meshed + tiles.loading));
   if (redraw || moved || vr.on || mode !== 'map' || !shown || now - drawn.at >= IDLE_MS || now - active < ACTIVE_MS || tiles.loading > 0 || tiles.fades > 0

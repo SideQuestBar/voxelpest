@@ -1,6 +1,7 @@
 // The page round the map: the mode switch (map, walk, drive, fly), the language switch, the places menu with its search,
 // the time of day and the weather (ui/time.ts), names, the help line for the current mode, the tiles still loading, the
 // speedometer, the about box.
+import { addressesReady, loadAddresses, searchAddresses, type Place } from '../addresses';
 import { changelogHtml } from './changelog';
 import { appVersion } from './desktop';
 import { lang, onLang, setLang, T, viewName, type Lang } from '../i18n';
@@ -16,6 +17,7 @@ const viewOf = (views: [string, View][], k: string) => views.find(([key]) => key
 export interface UiHandlers {
   mode(m: Mode): void;
   place(key: string): void;
+  address(p: Place): void;
   bar(): void;
   hour(h: number): void;
   date(d: number): void;
@@ -71,6 +73,8 @@ export class Ui {
       }
     };
     search.oninput = () => this.list(search.value);
+    // the addresses come the first time the box is used (600 KB), and the list is drawn again once they are in
+    search.onfocus = () => { void loadAddresses().then((ok) => { if (ok && search.value) this.list(search.value); }); };
     search.onkeydown = (e) => {
       if (e.key === 'Enter') document.querySelector<HTMLButtonElement>('#places-list button')?.click();
     };
@@ -117,6 +121,31 @@ export class Ui {
       const li = document.createElement('li'), b = document.createElement('button');
       b.textContent = viewName(v);
       b.onclick = () => { this.on.place(k); this.closePlaces(); };
+      li.appendChild(b);
+      ul.appendChild(li);
+    }
+    // then streets and house numbers (addresses.ts), from two letters on
+    if (n.length < 2) return;
+    if (!addressesReady()) { void loadAddresses().then((ok) => { if (ok && $<HTMLInputElement>('#places-search').value === q) this.list(q); }); return; }
+    const found = searchAddresses(q);
+    if (found.length) {
+      const head = document.createElement('li');
+      head.className = 'pl-head';
+      head.textContent = T().addresses;
+      ul.appendChild(head);
+    } else if (!items.length) {
+      const none = document.createElement('li');
+      none.className = 'pl-none';
+      none.textContent = T().noPlace;
+      ul.appendChild(none);
+    }
+    for (const p of found) {
+      const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small');
+      b.className = 'pl-addr';
+      b.textContent = p.name;
+      s.textContent = p.note;
+      b.appendChild(s);
+      b.onclick = () => { this.on.address(p); this.closePlaces(); };
       li.appendChild(b);
       ul.appendChild(li);
     }
