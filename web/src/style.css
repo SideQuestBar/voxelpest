@@ -6,11 +6,12 @@
   --line: rgba(29, 35, 40, 0.13);
   --accent: #b5513f;
   --shadow: 0 2px 10px rgba(0, 0, 0, .18);
-  /* the notch, the home bar and the rounded corners (viewport-fit=cover); tests can set these directly */
-  --sat: env(safe-area-inset-top, 0px);
-  --sar: env(safe-area-inset-right, 0px);
-  --sab: env(safe-area-inset-bottom, 0px);
-  --sal: env(safe-area-inset-left, 0px);
+  /* the notch, the home bar and the rounded corners (viewport-fit=cover); tests can set these directly. --corner is
+     the Android app's (MainActivity.java): Android's WebView leaves the screen's rounded corners out of the insets */
+  --sat: max(env(safe-area-inset-top, 0px), var(--corner, 0px));
+  --sar: max(env(safe-area-inset-right, 0px), var(--corner, 0px));
+  --sab: max(env(safe-area-inset-bottom, 0px), var(--corner, 0px));
+  --sal: max(env(safe-area-inset-left, 0px), var(--corner, 0px));
   --gx: 16px;
   font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -615,7 +616,7 @@ body[data-mode="drive"] #fps, body[data-mode="fly"] #fps { top: calc(96px + var(
 /* landscape phones: everything at the bottom lower (beside the home indicator, not over it), the vehicles in the top row,
    the speed in the middle at the bottom */
 @media (max-height: 500px) {
-  :root { --by: max(6px, calc(var(--sab) - 12px)); }
+  :root { --by: max(6px, calc(var(--sab) - 12px), var(--corner, 0px)); }   /* the home bar, or the Android app's rounded corners */
   #bar, #places { bottom: var(--by); }
   #locate { bottom: calc(var(--by) + 50px); }
   #status { bottom: calc(var(--by) + var(--bar-h, 42px) + 8px); }
