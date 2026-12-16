@@ -1,0 +1,39 @@
+# The multiplayer server (multiplayer/server.ts, bundled into one file by ./bv multiplayer build) in Bun's own image.
+# scripts/publish_multiplayer.sh puts this file, server.js and .env (from multiplayer.env) side by side on the host.
+# It speaks plain ws:// on 8787, on the machine itself unless MP_BIND says otherwise: the page is served over https
+# and may only open wss://, so a proxy with a certificate goes in front (README.md here), or TLS_CERT and TLS_KEY name
+# one under ./certs.
+services:
+  multiplayer:
+    image: oven/bun:${BUN_VERSION:-1}-alpine
+    container_name: voxelpest-multiplayer
+    restart: unless-stopped
+    init: true
+    user: bun
+    working_dir: /app
+    command: ["bun", "server.js"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./server.js:/app/server.js:ro
+      - ./certs:/certs:ro
+    ports:
+      - "${MP_BIND:-127.0.0.1}:${MP_PORT:-8787}:8787"
+    environment:
+      PORT: 8787
+      HOST: 0.0.0.0
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      MAX_CLIENTS: ${MAX_CLIENTS:-2000}
+      MAX_PER_IP: ${MAX_PER_IP:-12}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      TLS_CERT: ${TLS_CERT:-}
+      TLS_KEY: ${TLS_KEY:-}
+    ulimits:
+      nofile: 65536
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:8787/status').catch(() => null); process.exit(r?.ok ? 0 : 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

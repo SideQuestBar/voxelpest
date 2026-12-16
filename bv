@@ -13,7 +13,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 usage() {
     cat <<'EOF2'
-Budapest in voxels: the web viewer and the Minecraft server are two separate deployments built from one map.
+Budapest in voxels: the web viewer and the Minecraft server are two separate deployments built from one map; the
+multiplayer server, which lets the viewer's visitors see each other, is a third.
 
   ./bv setup                check the tools, install the Python and web dependencies, unpack the map data
 
@@ -30,6 +31,13 @@ The web viewer
   ./bv check                type-check it
   ./bv publish-web [--no-build]
                             publish it to Cloudflare Pages (settings: ~/.config/voxelpest/web.env)
+
+The multiplayer server (multiplayer/: visitors on foot, in vehicles and aircraft see each other, and are counted)
+  ./bv multiplayer          run it here on ws://localhost:8787 (./bv web connects to it with MULTIPLAYER_URL set so)
+  ./bv multiplayer build    bundle it into one file for Bun -> build/multiplayer/server.js
+  ./bv multiplayer test     its tests
+  ./bv publish-multiplayer [--no-build]
+                            publish it to its own host (settings: ~/.config/voxelpest/multiplayer.env)
 
 The desktop app (the viewer in an Electron window, for WebGPU)
   ./bv desktop              build it for Linux -> build/voxelpest-VERSION-ARCH.AppImage (the site built as ./bv site)
@@ -53,7 +61,8 @@ The Minecraft server
                             publish it (settings: ~/.config/voxelpest/minecraft.env)
 
 Optional local settings: ~/.config/voxelpest/env (MAPILLARY_TOKEN for the street furniture on a fresh `map`;
-MEMORY, ONLINE_MODE, MC_VERSION for the local server; MINECRAFT=true shows the Minecraft card in ./bv web and site).
+MEMORY, ONLINE_MODE, MC_VERSION for the local server; MINECRAFT=true shows the Minecraft card in ./bv web and site;
+MULTIPLAYER_URL=ws://localhost:8787 connects ./bv web to ./bv multiplayer).
 EOF2
 }
 
@@ -96,6 +105,17 @@ web_deps() {
 
 desktop_deps() {
     js_deps desktop "desktop dependencies"
+}
+
+# the multiplayer server (multiplayer/server.ts): here, bundled for its host, or tested
+multiplayer() {
+    js_deps multiplayer "multiplayer dependencies"
+    case "${1:-run}" in
+        run) shift || true; cd multiplayer && exec bun --watch server.ts "$@" ;;
+        build) (cd multiplayer && bun run build); say "multiplayer server: build/multiplayer/server.js (bun build/multiplayer/server.js)" ;;
+        test) cd multiplayer && bun run check && exec bun test ;;
+        *) die "./bv multiplayer [build | test]" ;;
+    esac
 }
 
 # the viewer as a desktop app (desktop/, Electron, for WebGPU): the site as ./bv site builds it, so with the same map
@@ -373,10 +393,11 @@ cmd=${1:-help}
 case "$cmd" in
     help|-h|--help) usage ;;
     setup) setup ;;
-    web) unpack; web_deps; load_env; cd web && VITE_MINECRAFT="${MINECRAFT:-}" VITE_UMAMI_URL="${UMAMI_DEV:+${UMAMI_URL:-}}" VITE_UMAMI_ID="${UMAMI_DEV:+${UMAMI_ID:-}}" exec bun run dev "$@" ;;
+    web) unpack; web_deps; load_env; cd web && VITE_MINECRAFT="${MINECRAFT:-}" VITE_MULTIPLAYER_URL="${MULTIPLAYER_URL:-}" VITE_UMAMI_URL="${UMAMI_DEV:+${UMAMI_URL:-}}" VITE_UMAMI_ID="${UMAMI_DEV:+${UMAMI_ID:-}}" exec bun run dev "$@" ;;
     site) unpack; web_deps; load_env
           cd web && VITE_MINECRAFT="${MINECRAFT:-}" VITE_MC_ADDRESS="${MC_ADDRESS:-}" VITE_MC_STATUS="${MC_STATUS_URL:-}" \
-              VITE_BAR_URL="${BAR_URL:-}" VITE_SITE_URL="${WEB_DOMAIN:+https://$WEB_DOMAIN}" VITE_UMAMI_URL="${UMAMI_URL:-}" VITE_UMAMI_ID="${UMAMI_ID:-}" exec bun run build ;;
+              VITE_BAR_URL="${BAR_URL:-}" VITE_SITE_URL="${WEB_DOMAIN:+https://$WEB_DOMAIN}" VITE_UMAMI_URL="${UMAMI_URL:-}" VITE_UMAMI_ID="${UMAMI_ID:-}" \
+              VITE_MULTIPLAYER_URL="${MULTIPLAYER_URL:-}" exec bun run build ;;
     check) web_deps; cd web && exec bun run check ;;
     publish-web) unpack; exec bash scripts/publish_web.sh "$@" ;;
     desktop) desktop "$@" ;;
@@ -391,5 +412,7 @@ case "$cmd" in
     plugin) plugin ;;
     server) server "$@" ;;
     publish-minecraft) unpack; exec bash scripts/publish_minecraft.sh "$@" ;;
+    multiplayer) multiplayer "$@" ;;
+    publish-multiplayer) exec bash scripts/publish_multiplayer.sh "$@" ;;
     *) usage; die "unknown command: $cmd" ;;
 esac

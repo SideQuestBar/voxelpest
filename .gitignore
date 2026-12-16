@@ -11,6 +11,8 @@ minecraft/deploy.env
 .wrangler/
 desktop/out/
 desktop/node_modules/
+multiplayer/node_modules/
+multiplayer/multiplayer.env
 web/public/data/
 web/public/voxelpest-data.tar.gz
 desktop/target/
