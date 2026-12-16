@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-16
+
 ### Added
 
+- Map: grown to 9.6 × 8.6 km: 1 km more to the east takes in Zugló behind the Városliget.
+- Viewer: the search finds streets and house numbers too (from OpenStreetMap's addresses, searched in the page: nothing
+  typed is sent anywhere), flies there and puts a pin on the roof.
 - Multiplayer: visitors on foot, in vehicles and in aircraft see each other, also from the map and as dots on the
   minimap, and a chip in the bar counts everybody connected. Somebody on foot is the bicycle's rider, walking. Everybody
   has a random nickname and colour (shown over them, and their own in the bar); from the map everybody out in the
@@ -16,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   somebody flies the map to them. A small
   Bun server relays the positions (`multiplayer/`, `./bv multiplayer`, `./bv publish-multiplayer`); the viewer joins it
   when its build has `MULTIPLAYER_URL`, and Settings > Other people turns it off.
+- Multiplayer: the server as a self-contained Docker image, tested and pushed to GitHub's registry
+  (`ghcr.io/sidequestbar/voxelpest-multiplayer`) by a workflow, with a compose file to run it on Coolify.
 - Phone app: the viewer and the whole map as an Android and iOS app (Capacitor, `mobile/`, `./bv mobile`), with a
   workflow that builds both.
 - Viewer: VR mode (WebXR). A giant over the city in map mode, scaling down to street level; walking, driving and
@@ -53,6 +60,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Map: far fewer things hang in the air: roofs mapped on their own (`building=roof`) stand on posts, tree limbs cut
+  off over roads and loose twigs are gone, lamp posts reach the ground, and landmarks' domes, statues and solar panels'
+  posts that missed their buildings are set on them.
+- Viewer: in a VR headset, the tiles near the room were not drawn while the map was scaled up.
+- Phone app: on Android the overlays kept clear of the screen's rounded corners.
 - Viewer: the help box's A, B, X and Y buttons were white on white.
 - Viewer: the plane could no longer be pushed nose down once it flew slowly with its nose high, and looped backwards.
 - Viewer: the camera stayed tilted after switching from a banked aircraft to the map or to another aircraft.
@@ -228,7 +240,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release.
 - Version numbers on the about page.
 
-[Unreleased]: https://github.com/SideQuestBar/voxelpest/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/SideQuestBar/voxelpest/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/SideQuestBar/voxelpest/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/SideQuestBar/voxelpest/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/SideQuestBar/voxelpest/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/SideQuestBar/voxelpest/compare/v1.0.6...v1.1.0
