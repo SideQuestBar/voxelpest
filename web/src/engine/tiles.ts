@@ -57,6 +57,15 @@ export class Tiles {
   private readonly corners = new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]), 3);
   private readonly index = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
   private readonly frustum = new THREE.Frustum();
+  private cull = true;
+  // three.js leaves out the tiles its camera can't see. In a headset with the rig scaled up (the map on a table) its
+  // test is wrong: the camera it tests with is the two eyes' union, whose near plane it moves back by the eyes'
+  // distance in world units, hundreds of metres for a giant, and every tile nearer than that went undrawn.
+  setCull(on: boolean) {
+    if (on === this.cull) return;
+    this.cull = on;
+    for (const m of this.group.children) m.frustumCulled = on;
+  }
   private readonly box = new THREE.Box3();
   private readonly mtx = new THREE.Matrix4();
   private readonly focus: { x: number; z: number; r: number } = { x: 0, z: 0, r: 0 };
@@ -342,6 +351,7 @@ export class Tiles {
     m.castShadow = m.receiveShadow = true;
     if (this.depth) m.customDepthMaterial = this.depth;
     m.matrixAutoUpdate = false;
+    m.frustumCulled = this.cull;
     m.visible = false;
     this.group.add(m);
     return m;

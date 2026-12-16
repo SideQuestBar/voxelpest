@@ -702,6 +702,7 @@ function frame(now: number) {
   camera.updateMatrixWorld();
   // in the headset: what the head sees, not the page's camera
   const view = vr.on ? vr.eye : camera;
+  tiles.setCull(!(vr.on && vr.rig.scale.x > 1.01));
   tiles.update(view, vr.on ? vr.viewH : vh);
   if (live.on) liveClock();
   weather.update(dt, view, vw, vh, renderer.getPixelRatio(), sky.night, look);
