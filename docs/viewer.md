@@ -5,24 +5,34 @@ and how the code is laid out. Setup is in the [README](../README.md); publishing
 
 ## Modes and controls
 
-Four ways to see the city, switched at the top right (or with the keys 1, 2, 3, 4):
+Four ways to see the city, switched at the top of the screen (on an upright phone: the tab bar at the bottom; with the keys 1, 2, 3, 4; a controller's View button):
 
 | Mode | Controls |
 | --- | --- |
 | **Map** | drag to turn, right-drag (or Shift-drag) to move, scroll to zoom; W A S D or the arrows fly along the ground, Q / E down and up, Shift faster. Click a name to fly there. On a touch screen: one finger moves the map (a flick glides on), pinch zooms, twisting two fingers turns it, two fingers moving up or down tilt it; double-tap zooms in, a two-finger tap out |
 | **Walk** | click the map to look round with the mouse (Esc lets go); W A S D walk, Shift runs, Space jumps. Kerbs and stairs are climbed, walls stop you, the Danube makes you swim |
 | **Drive** | five vehicles, picked under the switches (or V, Shift+V back): a Budapest taxi, a Trabant 601, a Rendőrség (police) Škoda Octavia, a MOL Bubi bike and a BKK bus. W / S or ↑ / ↓ for gas, brake and reverse, A / D or ← / → to steer, Space to brake, Shift for more speed, R to get back on the road, L the police car's blue lights; drag the view to swing the camera round the vehicle (all the way round, and up or down), and after a moment without that it eases back behind. It follows the ground, takes kerbs, bounces off walls and drops off quay edges |
-| **Fly** | three aircraft, picked under the switches (or V, Shift+V back), each on its own physics. The FPV drone: first person through its analogue video feed (grain, colour bleed, scan lines; every 10 s or so a slight glitch of a few torn lines and a little snow, a bit more often far away or behind buildings), a Betaflight-style OSD (battery, link quality, timer, throttle, speed, height, the way home); thrust along its body and no height hold, so tilted it sinks unless given throttle, which is sprung to hover. The "small plane" (a Cessna-like single in a magenta-and-purple JizzAir livery): lift and drag from the angle of attack, a propeller that loses bite with speed; held, the stick moves the elevator from where it was; let go, the nose stays where it was left, as a trimmed aeroplane's does, so the attitude sets the speed and the throttle climbs and sinks it; it turns by banking (holding its nose up in the bank), stalls past 15° with a wing drop. To land: idle, the nose a little up for about 75 kt, a slight flare; brakes with Shift once down. The "helicopter" (a Bell 407-like): the rotor's thrust along the mast, translational lift above 15 kt, a collective that stays where it is put, the tail weathervaning it into the airflow; about 145 kt flat out. Both from behind, the camera widening, pulling back and shaking with speed, streaks in the air, and a panel of round instruments drawn like the real ones: airspeed, attitude, altimeter (three hands), turn coordinator (plane) or torque (helicopter), heading, vertical speed (lagging as a real one), and the tachometer or rotor rpm. On a phone held sideways they are small bare dials in the bottom row, between the bar and Places, clear of the aircraft. The drone's view is always its own camera's: a drag doesn't move it. W / S pitch, A / D roll, Q / E yaw, Space or R up (throttle, collective) and Shift or F down; T back in the air. Each lands on anything flat and dry it touches gently (the plane under 93 kt, sinking under 4 m/s, wings within 17° of level, not nose first; the helicopter under 3.5 m/s down and 10 m/s along, nearly level; the drone under 7 m/s down); a harder landing, the river or anything in the way is a crash, and a moment later you are back in the air over the last safe spot, the plane 150 m and the helicopter 90 m above it. A drag (the mouse, or a finger on free screen) swings the camera round the aircraft and the wheel zooms; 1.5 s after the last drag it eases back behind. Swung round, the drone is seen from outside, back to its camera once behind it again |
+| **Fly** | three aircraft, picked under the switches (or V, Shift+V back), each on its own physics. The FPV drone: first person through its analogue video feed (grain, colour bleed, scan lines; every 10 s or so a slight glitch of a few torn lines and a little snow, a bit more often far away or behind buildings), a Betaflight-style OSD (battery, link quality, timer, throttle, speed, height, the way home); thrust along its body and no height hold, so tilted it sinks unless given throttle, which is sprung to hover. The "small plane" (a Cessna-like single in a magenta-and-purple JizzAir livery): lift and drag from the angle of attack, a propeller that loses bite with speed; held, the stick moves the elevator from where it was; let go, the nose stays where it was left, as a trimmed aeroplane's does, so the attitude sets the speed and the throttle climbs and sinks it; it turns by banking (holding its nose up in the bank), stalls past 15° with a wing drop. To land: idle, the nose a little up for about 75 kt, a slight flare; brakes with Shift once down. The "helicopter" (a Bell 407-like): the rotor's thrust along the mast, translational lift above 15 kt, a collective that stays where it is put, the tail weathervaning it into the airflow; about 145 kt flat out. Both from behind, the camera widening, pulling back and shaking with speed, streaks in the air, and a panel of round instruments drawn like the real ones: airspeed, attitude, altimeter (three hands), turn coordinator (plane) or torque (helicopter), heading, vertical speed (lagging as a real one), and the tachometer or rotor rpm. On a phone held sideways they are small bare dials in the bottom row, between the stick and the pedals, clear of the aircraft. The drone's view is always its own camera's: a drag doesn't move it. W / S pitch, A / D roll, Q / E yaw, Space or R up (throttle, collective) and Shift or F down; T back in the air. Each lands on anything flat and dry it touches gently (the plane under 93 kt, sinking under 4 m/s, wings within 17° of level, not nose first; the helicopter under 3.5 m/s down and 10 m/s along, nearly level; the drone under 7 m/s down); a harder landing, the river or anything in the way is a crash, and a moment later you are back in the air over the last safe spot, the plane 150 m and the helicopter 90 m above it. A drag (the mouse, or a finger on free screen) swings the camera round the aircraft and the wheel zooms; 1.5 s after the last drag it eases back behind. Swung round, the drone is seen from outside, back to its camera once behind it again |
 
 On phones, walking has a stick on the left and a look pad on the right (double-tap to jump); driving has the stick to
 steer and two pedals (flying: the stick pitches and rolls, the pedals climb and sink), and a drag anywhere else on the screen swings the camera round. The viewer fills the whole screen (under the notch and the home bar, with every control kept
 clear of them, in portrait and landscape); added to the home screen it opens as a full-screen app. Elsewhere the
-button at the right end of the bottom bar makes the page full screen (where the browser can: iPhone Safari can't, and
+full-screen button at the top right (on phones: in the menu) makes the page full screen (where the browser can: iPhone Safari can't, and
 there the home-screen app is the way).
+
+The page lays itself out for how it is held. With a **mouse**: the title and who made it top left, the modes top
+centre with the vehicles or aircraft under them, and top right the people online, the clock, the search for places
+and addresses, the language, help, full screen and the menu; the minimap sits bottom left, the speed and the data's
+credit bottom right. With a **controller** (as soon as a stick moves; the mouse takes it back) everything grows for a
+screen across the room, the buttons that need a click go (the menu has them all), and the page names the controller's
+buttons: View beside the modes, LB / RB at the ends of the vehicles, Menu, and bottom right what the sticks and
+triggers do in this mode. On **touch** the minimap moves up under the clock, the bottom corners being the stick's and
+the pedals'; on an upright phone the modes are a tab bar at the bottom, and the vehicle or aircraft is one chip that
+opens the list. Sizes follow the screen, so a 4K TV's page is as big to the eye as a laptop's.
 
 While the map loads, a small voxel Budapest (Buda Castle, the Chain Bridge, the Parliament) builds itself block by
 block as the tiles arrive. The first time the map opens, a short animated guide shows how to move round, for the
-device in hand (touch, mouse and keys, or a controller); the **?** button in the bottom bar shows it again. Tiles
+device in hand (touch, mouse and keys, or a controller); the **?** button at the top right (or Help in the menu) shows it again. Tiles
 still loading show as a "loading N tiles" chip at the bottom in the middle, with a thin progress line, and a tile that
 gives way to a finer (or coarser) one dissolves into it rather than popping.
 
@@ -70,7 +80,7 @@ sky, the city's glow at night and the tail lamps.
 
 ## Time, seasons and weather
 
-The bottom bar holds the clock: its button (the weather's icon, the date when it isn't today, and the time) opens a
+The top row holds the clock: its button (the weather's icon, the date when it isn't today, and the time) opens a
 card with the **date** and the **time of day**: the sun's real position over Budapest on that day (shadows, golden
 hour, the long winter shadows and the high summer sun, lit windows and street lamps at night, stars; the hour slider's
 strip shows that day's daylight), and the **seasons**. The date slider runs over the year (month initials; its thumb
@@ -105,11 +115,25 @@ the picker's choice is remembered), `aircraft` (drone, plane, heli: the same), `
 instead of live (the others then today, noon or clear), `live=0` (today, noon and clear rather than Budapest's time
 and weather), `lang` (en, hu), `ui=0` (or `false` / `off`: nothing over the picture, no buttons, labels, cards, speedometer, touch
 controls or messages; keys, the mouse and a controller still work),
-`promo=0` (no Minecraft and bar overlays), `minecraft=1` or `0` (the Minecraft card's feature flag), `tutorial=1` (show
+`promo=0` (no Minecraft and bar overlays), `minecraft=1` or `0` (the Minecraft card's feature flag), `multiplayer=0`
+(alone: no connection to the multiplayer server), `tutorial=1` (show
 the first-run guide even if it was dismissed) or `0` (never), `fps=1` (frame rate, frame time, draw calls, triangles
-and tiles in a corner), `shadow` (the shadow map's size, 4096 by default) and `err` (how many pixels a voxel may cover
+and tiles in a corner, and with multiplayer how many are online and near, and how far behind the network they are drawn), `shadow` (the shadow map's size, 4096 by default) and `err` (how many pixels a voxel may cover
 before finer tiles load: 2.2 by default),
 e.g. `?view=parliament&date=10-20&hour=16.5&weather=rain&lang=hu`.
+
+## Other people
+
+With a multiplayer server's address in the build (`MULTIPLAYER_URL`, [multiplayer/README.md](../multiplayer/README.md))
+visitors see each other: somebody on foot is a walking figure (the bicycle's rider, off the bike) who looks where
+their owner looks, a driver is their vehicle with its wheels turning, brake lights and blue lights, a pilot their
+aircraft. They show to whoever is within a kilometre or so. Everybody gets a nickname and a colour at random on
+their first visit (two words from a list, "Granny Handbrake"; kept in the browser, and Settings > Your nickname draws
+another): the nickname stands over whoever is within 320 m, the colour is their dot on the minimap. From the map
+everybody out in the city shows, wherever they are, each a dot in their colour with their nickname over it, moving as
+they move. Nobody collides. The chip beside the clock is this visitor's own colour (on a wide screen the nickname too) and how many are
+connected, its tooltip how many of them are out in the city. Pressing it lists everybody by nickname, with what they are
+doing (on foot, driving, flying, over the map); from the map, pressing somebody out in the city flies the map to them. Settings > Other people turns it all off, as does `?multiplayer=0`.
 
 ## SideQuest Bar and the Minecraft card
 

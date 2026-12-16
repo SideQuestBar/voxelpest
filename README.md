@@ -5,7 +5,8 @@
 A 9.6 × 8.6 km diorama of central Budapest in 0.5 m voxels, built only from free data, with over a hundred landmarks built
 by hand. Look down on it, walk its streets, drive through it or fly over it in a small plane, a fighter jet, a helicopter or
 an FPV drone, on a screen or in a VR headset, in Budapest's live time and weather or any day and hour of the year, in
-English or Hungarian. It also runs as a Minecraft server. Made by [SideQuest Bar](https://side-quest.bar);
+English or Hungarian, alone or among the other visitors, who show on foot, in their vehicles and aircraft. It also runs
+as a Minecraft server. Made by [SideQuest Bar](https://side-quest.bar);
 inspired by Piotr Migdał's [warsaw-vibe-voxel](https://github.com/stared/warsaw-vibe-voxel), whose tile format it uses.
 
 The map runs from Kelenföld station, Déli and Castle Hill to Keleti, the Városliget and the Puskás Aréna, and from
@@ -31,6 +32,7 @@ Everything goes through `./bv` (`./bv help` lists it all). Needs [uv](https://do
 ./bv setup               # checks the tools, installs the dependencies, unpacks the shipped map
 ./bv web                 # the viewer at http://localhost:5173
 ./bv server              # the Minecraft server on this machine (asks once about the Minecraft EULA)
+./bv multiplayer         # the multiplayer server on this machine (MULTIPLAYER_URL=ws://localhost:8787 ./bv web joins it)
 ```
 
 After changing the map:
@@ -41,6 +43,7 @@ After changing the map:
 ./bv minecraft           # rebuild the Minecraft world from it (~5 min); ./bv server picks it up and restarts
 ./bv publish-web         # publish the viewer to Cloudflare Pages (~/.config/voxelpest/web.env)
 ./bv publish-minecraft   # publish the Minecraft server   (~/.config/voxelpest/minecraft.env)
+./bv publish-multiplayer # publish the multiplayer server (~/.config/voxelpest/multiplayer.env)
 ./bv desktop             # the viewer as a Linux desktop app: build/voxelpest-VERSION-x86_64.AppImage
 ```
 
@@ -72,11 +75,12 @@ river or into anything is a crash, and you are put back in the air well above wh
 an aeroplane that rolls slowly into something only stops. Drag to swing the camera round the aircraft, the wheel to
 zoom; it swings back behind on its own (the drone stays first person).
 
-A round **minimap** with a compass (the red N) shows where you are: it turns with your view, or keeps north up (a click
+A round **minimap** with a compass (the N on its rim) shows where you are: it turns with your view, or keeps north up (a click
 on it outside map mode switches; in map mode a click flies there). The **☰ menu** has the places, the date, time and
 weather, the vehicle or aircraft, help, and **Settings** (kept on the device): language, minimap, place names,
-speedometer, how many flight instruments, the pitch stick's direction, VR comfort. On phones everything but the modes,
-the clock and Places lives in that menu.
+speedometer, how many flight instruments, the pitch stick's direction, VR comfort. The page lays itself out for a mouse, a
+controller (bigger, for a TV, with the buttons' names on screen) or touch (on an upright phone the modes are a tab bar
+at the bottom); what doesn't fit lives in that menu.
 
 **VR**: with a headset (WebXR, e.g. the Quest's browser) a VR button appears at the top and in the menu. In map mode
 you stand over the city as a giant, the city round you at hip height: the left stick walks, the right stick turns and,
@@ -97,6 +101,7 @@ device in hand.
 - [docs/landmarks.md](docs/landmarks.md): the hand-built landmarks, their dimensions and photo sources
 - [docs/publishing.md](docs/publishing.md): the web deployment, the Minecraft server, analytics, the desktop app
 - [minecraft/README.md](minecraft/README.md): the Minecraft server's setup, commands and conversion
+- [multiplayer/README.md](multiplayer/README.md): the multiplayer server: hosting it, and how visitors are kept in step
 
 ## Licences and credits
 

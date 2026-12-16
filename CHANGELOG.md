@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Multiplayer: visitors on foot, in vehicles and in aircraft see each other, also from the map and as dots on the
+  minimap, and a chip in the bar counts everybody connected. Somebody on foot is the bicycle's rider, walking. Everybody
+  has a random nickname and colour (shown over them, and their own in the bar); from the map everybody out in the
+  city shows as a dot in their colour, wherever they are, and the chip opens the list of who is here: pressing
+  somebody flies the map to them. A small
+  Bun server relays the positions (`multiplayer/`, `./bv multiplayer`, `./bv publish-multiplayer`); the viewer joins it
+  when its build has `MULTIPLAYER_URL`, and Settings > Other people turns it off.
 - Phone app: the viewer and the whole map as an Android and iOS app (Capacitor, `mobile/`, `./bv mobile`), with a
   workflow that builds both.
 - Viewer: VR mode (WebXR). A giant over the city in map mode, scaling down to street level; walking, driving and
@@ -30,6 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Viewer: the page is laid out anew, for a mouse, a controller or fingers. The modes are top centre with the vehicles
+  or aircraft under them; the clock, the people online, the search, help and the menu top right; the bottom bar is
+  gone (names and About are in the menu, the data's credit is a line bottom right that opens the about box). The
+  minimap, in a frame like the buttons', sits bottom left as in a game, or under the clock on touch screens. With a
+  controller everything is bigger, for a TV, and the page shows what the controller's buttons do. On an upright phone
+  the modes are a tab bar at the bottom and the vehicle or aircraft is a chip that opens the list. Sizes follow the
+  screen's.
 - Viewer: flying is easier and more forgiving. The plane banks to where the stick asks and levels when let go, holds
   its nose through turns, slows down quickly with the throttle shut (flaps, airbrakes, wheel brakes) and lands on
   kerbs and steps; the helicopter and the drone hold their height and slow down by themselves.
@@ -39,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Viewer: the help box's A, B, X and Y buttons were white on white.
 - Viewer: the plane could no longer be pushed nose down once it flew slowly with its nose high, and looped backwards.
 - Viewer: the camera stayed tilted after switching from a banked aircraft to the map or to another aircraft.
 - Viewer: the map turned and zoomed about a point above or below the ground after moving or zooming; the pivot now

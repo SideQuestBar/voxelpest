@@ -1,7 +1,7 @@
 # Publishing
 
-The web viewer and the Minecraft server are two separate deployments built from the same map; the desktop app is a
-local build.
+The web viewer and the Minecraft server are two separate deployments built from the same map; the multiplayer server
+is a third, which knows nothing of the map; the desktop app is a local build.
 
 ## Web viewer
 
@@ -27,6 +27,14 @@ The same map at 1 block = 1 m, for Java and Bedrock players, at
 updates reach the server and how the conversion works are in [minecraft/README.md](../minecraft/README.md).
 
 Neither depends on the other: they can run on different machines, and either can be published alone.
+
+## Multiplayer server (`multiplayer/`)
+
+A small Bun WebSocket server that passes each visitor's place on to the others near them and counts who is connected.
+`./bv publish-multiplayer` bundles it into one file and starts it in a container on its host (settings:
+`~/.config/voxelpest/multiplayer.env`, from `multiplayer/multiplayer.env.example`); it wants HTTPS in front of it and a
+subdomain. The viewer joins it when its build has `MULTIPLAYER_URL=wss://…` (web.env, or the Actions variable); without
+that there is no multiplayer. Hosting, settings and how it works: [multiplayer/README.md](../multiplayer/README.md).
 
 ## Analytics
 
