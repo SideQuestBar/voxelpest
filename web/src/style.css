@@ -113,6 +113,31 @@ body.tiles-loading #status .blocks i { animation: tb-hop .9s ease-in-out infinit
 #fs-btn.on .exit { display: block; }
 /* who this visitor is to the others and how many are here now (net/multiplayer.ts): a dot in their colour, their
    nickname, the number (phones: the dot and the number; the name is in the menu's Settings) */
+#online-pop { position: relative; }
+#online-pop[hidden] { display: none; }
+#online { gap: .375rem; border-radius: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* who is here (ui/players.ts): the card over the chip, as the clock's */
+#players-card { position: absolute; left: -.8125rem; bottom: calc(100% + 1.0625rem); width: 16.875rem; box-sizing: border-box; padding: .75rem .5rem .5rem;
+  max-width: calc(100vw - 2 * var(--gx) - var(--sal) - var(--sar)); border-radius: .75rem; background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 .375rem 1.5rem rgba(0,0,0,.22); }
+#players-card[hidden] { display: none; }
+#players-title { display: block; font-size: .8125rem; padding: 0 .5rem .5rem; }
+#players-list { display: flex; flex-direction: column; gap: 1px; max-height: min(46vh, 21.25rem); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#players-list button { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .4375rem .5rem; border: 0; border-radius: .5rem; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; }
+#players-list button:disabled { cursor: default; }
+#players-list button:not(:disabled):focus-visible { background: rgba(20, 23, 26, .08); }
+@media (hover: hover) { #players-list button:not(:disabled):hover { background: rgba(20, 23, 26, .08); } }
+#players-list i { flex: none; width: .625rem; height: .625rem; border-radius: 50%; box-shadow: 0 0 0 1.5px #14171a; }
+#players-list span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#players-list small { flex: none; font-size: .7188rem; opacity: .6; }
+#players-hint { margin: .5rem .5rem 2px; font-size: .7188rem; line-height: 1.35; opacity: .62; }
+#players-hint:empty { display: none; }
+#online i { width: .5625rem; height: .5625rem; border-radius: 50%; background: var(--me, #2fae5b); box-shadow: 0 0 0 1.5px #14171a; }
+#online em { font-style: normal; font-weight: 600; }
+#online em:empty { display: none; }
+#online b { opacity: .6; }
+#online em:empty + b { opacity: 1; }
 body.no-speed #hud { display: none; }
 body.in-app #fs-btn { display: none !important; }
 
@@ -545,9 +570,10 @@ body[data-mode="drive"] #vehicles, body[data-mode="fly"] #aircraft { display: fl
 #tools .tool svg { width: 1rem; height: 1rem; }
 #tools #lang { height: var(--h); box-sizing: border-box; }
 #menu-btn span { display: none; }
-#places, #time-pop { position: relative; }
+#places, #time-pop, #online-pop { position: relative; }
+#online { padding: 0 .6875rem; }
 /* what opens under them: the clock's card, the search, who is here */
-#places-panel, #time-card { position: absolute; top: calc(100% + .5rem); right: 0; left: auto; bottom: auto; z-index: 2; }
+#places-panel, #time-card, #players-card { position: absolute; top: calc(100% + .5rem); right: 0; left: auto; bottom: auto; z-index: 2; }
 
 /* a controller's buttons by name (ui/padhints.ts fills them): only with a controller in the hands */
 .pk { display: none; flex: none; align-items: center; justify-content: center; box-sizing: border-box; min-width: 1.5rem; height: 1.5rem;
@@ -629,6 +655,7 @@ body.in-app #fs-btn { display: none !important; }
 #locate { bottom: calc(var(--gx) + var(--sab)); }
 
 /* ---------------------------------------------------------------- narrower screens: one thing less at a time */
+@media (max-width: 1599px) { #online em { display: none; } #online b { opacity: 1; } }
 @media (max-width: 1359px) { #places-toggle span { display: none; } #places-toggle { width: var(--h); padding: 0; justify-content: center; } }
 @media (max-width: 1199px) { #lang, #sq em { display: none !important; } }
 @media (max-width: 999px) { #modes button span { display: none; } #modes button { padding: 0 .6875rem; } #tut-btn { display: none; } }
@@ -658,7 +685,7 @@ body.in-app #fs-btn { display: none !important; }
   #toast { top: calc(.5rem + var(--sat) + var(--h) + var(--mm, 0px) + 1rem); max-width: calc(100vw - 2 * var(--gx)); white-space: normal; text-align: center; }
   #fps { top: calc(.5rem + var(--sat) + var(--h) + .5rem); }
   /* the cards span the phone, under the top row */
-  #places-panel, #time-card { position: fixed; top: calc(.5rem + var(--sat) + var(--h) + .5rem); right: calc(var(--gx) + var(--sar)); }
+  #places-panel, #time-card, #players-card { position: fixed; top: calc(.5rem + var(--sat) + var(--h) + .5rem); right: calc(var(--gx) + var(--sar)); }
 }
 @media (max-width: 480px) { #fps { top: calc(9.5rem + var(--sat)); right: auto; left: calc(var(--gx) + var(--sal)); } }
 @media (max-width: 380px) { #brand h1 { font-size: .9375rem; } #brand h1 em { display: none; } #tools { gap: .25rem; } }

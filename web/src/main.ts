@@ -45,6 +45,9 @@ import { AIRCRAFT, type AircraftKind } from './controls/aircraft';
 import { KINDS as VEHICLES, type VehicleKind } from './controls/vehicles';
 import { onSetting, setSetting, settings, type Instruments, type Settings } from './settings';
 import { VR } from './vr';
+import { Multiplayer, multiplayerUrl, type Me } from './net/multiplayer';
+import { Players } from './ui/players';
+import { AUX } from './net/protocol';
 import { Feed } from './engine/feed';
 import { Ui, type Mode } from './ui/ui';
 import { NAME as VEHICLE_NAME, VehiclePicker } from './ui/vehicles';
@@ -70,7 +73,7 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 // lists and dialogs that do scroll keep theirs. Buttons and links are left alone (style.css: touch-action none, so
 // nothing scrolls from them either): a finger wobbles as it taps, and a cancelled touchmove can cost iOS the click
 document.addEventListener('touchmove', (e) => {
-  if (!(e.target as Element | null)?.closest?.('#places-list, dialog, .am-list, #mc-panel, button, a')) e.preventDefault();
+  if (!(e.target as Element | null)?.closest?.('#places-list, #players-list, dialog, .am-list, #mc-panel, button, a')) e.preventDefault();
 }, { passive: false });
 
 const loader = window.bvLoader;
@@ -241,6 +244,7 @@ function stepHour(d: number) {
 const flip = (key: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings], label: () => string, show?: () => boolean): MenuRow =>
   ({ label, on: () => settings[key], press: () => setSetting(key, !settings[key]), show });
 const INSTR: Instruments[] = ['all', 'basic', 'off'];
+function reNick() { if (net) { net.rename(); ui.setNick(net.name, net.colour); } }
 const settingRows: MenuRow[] = [
   { label: () => T().language, value: () => (lang() === 'hu' ? 'Magyar' : 'English'), step: () => setLang(lang() === 'hu' ? 'en' : 'hu') },
   flip('minimap', () => T().setMinimap),
@@ -250,6 +254,9 @@ const settingRows: MenuRow[] = [
   { label: () => T().setInstruments, value: () => T().instr[settings.instruments],
     step: (d) => setSetting('instruments', INSTR[(INSTR.indexOf(settings.instruments) + d + INSTR.length) % INSTR.length]) },
   flip('invert', () => T().setInvert),
+  flip('others', () => T().setOthers, () => !!net),
+  // this visitor's nickname among them; pressing draws another, with another colour
+  { label: () => T().setNick, value: () => net?.name ?? '', press: reNick, step: reNick, show: () => !!net && settings.others },
   flip('snapTurn', () => T().setSnap, () => vr.supported),
   flip('vignette', () => T().setVignette, () => vr.supported),
 ];
@@ -342,6 +349,69 @@ async function toggleVr() {
   return vr.enter({ ...h, height: mode === 'map' ? Math.max(camera.position.y - g, 2) : 60 });
 }
 vrBtn.onclick = () => { void toggleVr().then((ok) => { if (!ok) ui.toast(T().vrRefused); }); };
+
+// ---------------------------------------------------------------- other people (net/multiplayer.ts)
+// Whoever walks, drives or flies is seen by the others near them, and everybody is counted in the bar's chip. Only with
+// a server's address in the build (MULTIPLAYER_URL), and until the Settings' "Other people" is switched off
+const netUrl = multiplayerUrl(qs);
+const net = netUrl ? new Multiplayer(netUrl, scene, renderer, camera) : null;
+const me: Me = { kind: 'watch', pos: new THREE.Vector3(), quat: new THREE.Quaternion(), vel: new THREE.Vector3(), aux: 0, brake: false, lights: false, low: false };
+const UP = new THREE.Vector3(0, 1, 0), dots: number[] = [];
+if (net) {
+  net.onCount = (online, playing) => { ui.setOnline(online, playing); if (!online) players.open(false); };
+  net.onRoster = (all) => players.set(all);
+  ui.setNick(net.name, net.colour);
+  onSetting((s, key) => { if (key === 'others') net.set(s.others); });
+}
+// the list behind the chip: from the map, pressing somebody out in the city flies there (where they were last heard of)
+const players = new Players({
+  ask: () => net?.who(),
+  me: () => net?.id ?? 0,
+  can: () => mode === 'map',
+  go: (id) => {
+    const p = net?.peers.all.get(id);
+    if (!p || !p.count || mode !== 'map') return;
+    const y = groundAt(p.pos.x, p.pos.z);
+    const d = new THREE.Vector3().subVectors(camera.position, map.ctl.target).setY(0).normalize(), k = 170;
+    map.flyTo([p.pos.x + d.x * k, y + k * 0.8, p.pos.z + d.z * k], [p.pos.x, y, p.pos.z]);
+    track('player');
+  },
+});
+// this visitor, as the others are told
+function tellMe() {
+  me.brake = me.lights = me.low = false;
+  me.aux = 0;
+  if (mode === 'walk') {
+    me.kind = 'walk';
+    me.pos.copy(walker.feet);
+    me.quat.setFromAxisAngle(UP, -walker.yaw);
+    me.vel.set(walker.hv.x, walker.vy, walker.hv.y);
+    me.aux = walker.pitch * AUX.pitch;
+    me.low = walker.swimming;
+  } else if (mode === 'drive') {
+    me.kind = car.kind;
+    me.pos.copy(car.pos);
+    me.quat.copy(car.quat);
+    me.vel.copy(car.vel);
+    me.aux = car.steer * AUX.steer;
+    me.brake = car.braking;
+    me.lights = car.flashing && car.kind === 'police';
+  } else if (mode === 'fly') {
+    me.kind = flyer.kind;
+    me.pos.copy(flyer.pos);
+    me.quat.copy(flyer.q);
+    me.vel.copy(flyer.vel);
+    me.aux = flyer.power * AUX.power;
+    me.low = flyer.gearDown;
+  } else {
+    // over the map: nobody to see, but the others are shown round what it looks at
+    me.kind = 'watch';
+    const at = vr.on ? vr.where() : map.ctl.target;
+    me.pos.set(at.x, 0, at.z);
+    me.vel.set(0, 0, 0);
+  }
+  return me;
+}
 
 // ---------------------------------------------------------------- places
 // a spot at street level in front of what a camera looks at: part of the way back towards the camera
@@ -737,7 +807,9 @@ function frame(now: number) {
   camera.updateMatrixWorld();
   // in the headset: what the head sees, not the page's camera
   const view = vr.on ? vr.eye : camera;
-  minimap.update(mini);
+  // the others: told where this visitor is now, and placed where they are
+  if (net?.active) net.frame(now, dt, tellMe(), sky.night, view.position);
+  minimap.update(mini, net?.active ? net.peers.dots(dots) : undefined);
   tiles.setCull(!(vr.on && vr.rig.scale.x > 1.01));
   tiles.update(view, vr.on ? vr.viewH : vh);
   if (live.on) liveClock();
@@ -763,13 +835,13 @@ function frame(now: number) {
   if (shown) ui.tiles(tiles.loading, tiles.meshed);
   else loader?.progress(0.2 + 0.8 * (tiles.meshed / Math.max(tiles.meshed + tiles.loading, 1)), T().loadingCity(tiles.meshed, tiles.meshed + tiles.loading));
   if (redraw || moved || vr.on || mode !== 'map' || !shown || now - drawn.at >= IDLE_MS || now - active < ACTIVE_MS || tiles.loading > 0 || tiles.fades > 0
-    || weather.levels.rain > 0 || weather.levels.snow > 0) {
+    || weather.levels.rain > 0 || weather.levels.snow > 0 || net?.peers.moving) {
     redraw = false;
     drawn.at = now;
     draw();
   }
   if (mode === 'fly') flyHud.draw();
-  stats?.frame(now, renderer.info, tiles, ` · lite ${lite.level}` + (lite.crashed ? `\nlast start died after ${lite.crashed.secs} s: ${lite.crashed.mode}, ${lite.crashed.mb} MB` : ''));
+  stats?.frame(now, renderer.info, tiles, ` · lite ${lite.level}` + (net?.online ? `\nnet ${net.online} online · ${net.peers.all.size} near · ${net.peers.lag.toFixed(0)} ms behind` : '') + (lite.crashed ? `\nlast start died after ${lite.crashed.secs} s: ${lite.crashed.mode}, ${lite.crashed.mb} MB` : ''));
   if (!shown && tiles.shown > 0 && tiles.loading < 4) {
     shown = true;
     window.__ready = true;
@@ -786,6 +858,7 @@ function frame(now: number) {
       if (lite.level > 0) ui.toast(T().lighter);
     }
     track('start', { lang: lang(), input: isTouch() ? 'touch' : 'mouse', app: !!desktop || mobileApp, mode });
+    net?.set(settings.others);   // the others, once the city is up
     onLang((l) => track('lang', { lang: l }));
     const m = qs.get('mode'), v = meta.views[qs.get('view') ?? ''];
     const walking = m === 'walk' || m === 'drive' || m === 'fly';
@@ -809,7 +882,7 @@ window.__three = {
   renderer, scene, camera, tiles, world, sky, car, walker, vehicles, flyer, flyHud, vr, relief, minimap, settings, setSetting,
   lod: { get loading() { return tiles.loading; }, get shown() { return tiles.shown; }, update: () => tiles.update(camera, vh, true) },
   render: draw,
-  setMode, goBar, frame, map, tutorial, menu, streetSpot, groundLoaded, look, profile,
+  setMode, goBar, frame, map, tutorial, menu, streetSpot, groundLoaded, look, net, profile,
   jump: (k: string) => { const v = meta.views[k]; if (v) map.jump(v.pos, v.target); },
   weather, live,
   setHour: (h: number) => { manual(); hour = h; ui.setHour(h); },

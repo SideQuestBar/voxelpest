@@ -1,6 +1,6 @@
 // What the visitor chose to see and how to steer, kept on this device (localStorage, one JSON under voxelpest-settings):
 // the minimap and whether north stays up on it, place names, the speedometer, how many flight instruments, the pitch
-// stick's direction, and VR's comfort options. The menu's Settings page (ui/menu.ts, rows from main.ts) changes them;
+// stick's direction, VR's comfort options, and whether to be among the other visitors. The menu's Settings page (ui/menu.ts, rows from main.ts) changes them;
 // whoever shows something listens with onSetting.
 import { storage } from './util';
 
@@ -15,10 +15,11 @@ export interface Settings {
   invert: boolean;           // flying: stick forward raises the nose
   snapTurn: boolean;         // VR: the right stick turns in steps
   vignette: boolean;         // VR: the view narrows while the world turns or speeds up
+  others: boolean;           // other people: seen, and seeing this visitor (net/multiplayer.ts)
 }
 
 const KEY = 'voxelpest-settings';
-const DEFAULTS: Settings = { minimap: true, northUp: false, names: true, speed: true, instruments: 'all', invert: false, snapTurn: true, vignette: true };
+const DEFAULTS: Settings = { minimap: true, northUp: false, names: true, speed: true, instruments: 'all', invert: false, snapTurn: true, vignette: true, others: true };
 
 function load(): Settings {
   const out = { ...DEFAULTS };

@@ -2,7 +2,7 @@
 // meshes each (one per material, the wheels instanced, the lettering on one small canvas), so recognisable at a glance
 // without costing draw calls. References: docs in README's "Drive" section.
 import * as THREE from 'three';
-import { Atlas, Kit, archedBottom, fitText, lit, mats, type P2, type P3 } from './kit';
+import { Atlas, Kit, Limbs, archedBottom, fitText, lit, mats, type P2, type P3 } from './kit';
 import { SPECS, type VehicleKind } from './vehicles';
 
 export interface WheelSpot { x: number; z: number; r: number; front: boolean; w: number }
@@ -13,31 +13,8 @@ const FONT = 'Arial, "Helvetica Neue", "DejaVu Sans", sans-serif';
 
 // the bike's rider: hips on the saddle, feet on the pedals (a two-bone leg follows each pedal round), the cranks and
 // pedals, all of it one instanced box
-class Rider {
-  readonly limbs: THREE.InstancedMesh;
-  private readonly m = new THREE.Matrix4();
-  private readonly q = new THREE.Quaternion();
-  private readonly v = new THREE.Vector3();
-  private readonly s = new THREE.Vector3();
-  private readonly z = new THREE.Vector3(0, 0, 1);
-
-  constructor(private readonly bb: P2, private readonly hip: P2, colours: number[]) {
-    const k = new Kit();
-    k.box(1, 1, 1, mats().matte, 0xffffff, 0, 0, 0);
-    this.limbs = new THREE.InstancedMesh(k.geometry(), mats().matte, colours.length);
-    const c = new THREE.Color();
-    colours.forEach((col, i) => this.limbs.setColorAt(i, c.set(col)));
-    this.limbs.castShadow = true;
-    this.limbs.frustumCulled = false;
-    this.limbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  }
-
-  private seg(i: number, a: P2, b: P2, z: number, t: number, w: number) {
-    const dx = b[0] - a[0], dy = b[1] - a[1];
-    this.q.setFromAxisAngle(this.z, Math.atan2(dy, dx));
-    this.m.compose(this.v.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z), this.q, this.s.set(Math.hypot(dx, dy), t, w));
-    this.limbs.setMatrixAt(i, this.m);
-  }
+class Rider extends Limbs {
+  constructor(private readonly bb: P2, private readonly hip: P2, colours: number[]) { super(colours); }
 
   // the cranks at angle a (0: the right one forward, turning backwards over the top as the bike moves on)
   pose(a: number) {
@@ -68,6 +45,9 @@ export class Model {
   glow: THREE.MeshStandardMaterial[] = [];       // signs and displays, brighter at night
   flash: THREE.MeshStandardMaterial[] = [];      // the police car's blue and red lights
   rider: Rider | null = null;
+  newRider: (() => Rider) | null = null;         // how its rider is made, for copies
+  tail: THREE.MeshStandardMaterial = mats().tail; // its tail lamps: the shared ones, a copy's own
+  private readonly own: { dispose(): void }[] = [];   // what a copy made for itself
   private readonly blurMax: number;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -75,9 +55,11 @@ export class Model {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
 
-  constructor(readonly kind: VehicleKind, body: THREE.Group, wheel: Wheel, readonly spots: WheelSpot[]) {
+  constructor(readonly kind: VehicleKind, private readonly body: THREE.Group, private readonly wheel: Wheel, readonly spots: WheelSpot[]) {
     this.g.add(body);
-    this.g.add(underShadow(SPECS[kind].len, SPECS[kind].wid));
+    const shade = underShadow(SPECS[kind].len, SPECS[kind].wid);
+    this.g.add(shade);
+    this.own.push(shade.geometry, shade.material as THREE.Material);
     this.wheels = new THREE.InstancedMesh(wheel.geo, mats().wheel, spots.length);
     this.wheels.castShadow = true;
     this.wheels.frustumCulled = false;
@@ -89,10 +71,44 @@ export class Model {
     this.blur.frustumCulled = false;
     this.blur.visible = false;
     this.g.add(this.blur);
+    this.own.push(bm, this.wheels, this.blur);
     this.blurMax = wheel.max;
     this.period = wheel.period;
     this.g.visible = false;
   }
+
+  // Another of the same, for somebody else's vehicle (net/avatars.ts): the geometry and the materials are this one's,
+  // so it costs no memory or shader of its own, but its tail lamps and blue lights are copies (the same program), lit
+  // by its own driver. It casts no shadow in the sun's map, which is only drawn again when this visitor's own view
+  // changes (main.ts): the patch under it stands in.
+  copy() {
+    const body = this.body.clone(), mine = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    const m = new Model(this.kind, body, this.wheel, this.spots);
+    const own = (x: THREE.MeshStandardMaterial) => {
+      let c = mine.get(x);
+      if (!c) { c = lit(x.clone()); mine.set(x, c); m.own.push(c); }
+      return c;
+    };
+    m.glow = this.glow;
+    m.flash = this.flash.map(own);
+    m.tail = own(mats().tail);
+    if (this.newRider) {
+      m.rider = this.newRider();
+      m.g.add(m.rider.limbs);
+      m.own.push(m.rider.limbs);
+    }
+    m.g.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = false;
+      const c = mine.get(mesh.material as THREE.Material);
+      if (c) mesh.material = c;
+    });
+    return m;
+  }
+
+  // a copy's own things, once its driver is gone (never the first of a kind: the copies share its geometry)
+  dispose() { for (const o of this.own.splice(0)) o.dispose(); }
 
   // wheels turned by spin (radians rolled) and steer, blurred by blur 0..1, the cranks at crank, the lights flashing
   // at time t if on
@@ -140,7 +156,7 @@ function endDecal(k: Kit, mat: THREE.Material, uv: [number, number, number, numb
 // the soft dark patch under a vehicle: what the sky and the lamps don't reach. The sun's shadow map is too coarse for
 // the gap under a car and there is none at night, when a vehicle seemed to float over the lit street
 let shadeTex: THREE.CanvasTexture | null = null;
-function underShadow(len: number, wid: number) {
+export function underShadow(len: number, wid: number) {
   if (!shadeTex) {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -373,6 +389,25 @@ function trabant() {
   return new Model('trabant', k.build(), wheelGeo(s.r, 0.145, 0.19, 0xb7bbbd, { holes: 4, cap: 0.085, dark: 0x5b6064 }), fourWheels('trabant'));
 }
 
+// The rider's colours and head, which people on foot share (person.ts): dark short hair, glasses with dark rims, the
+// head centred on (x, y) and looking along +x
+export const RIDER = { SKIN: 0xd9a487, JACKET: 0x1f2a44, LAPEL: 0x18213a, SHIRT: 0xf1f1ee, TROUSERS: 0x2a2e37, HAIR: 0x2e221b, SHOE: 0xe9e9e6 };
+export function riderHead(k: Kit, x: number, y: number) {
+  const M = mats(), { SKIN, HAIR } = RIDER;
+  k.add(new THREE.SphereGeometry(0.105, 14, 10), M.matte, SKIN, x, y, 0);
+  // hair: a cap over the top and the back, short at the sides
+  k.add(new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), M.matte, HAIR, x - 0.01, y + 0.005, 0, 0, 0, 0.28);
+  k.mirror((s) => k.box(0.03, 0.045, 0.02, M.matte, SKIN, x - 0.01, y, s * 0.105));
+  // glasses: dark rims, the bridge and the arms
+  k.mirror((s) => {
+    k.box(0.012, 0.045, 0.06, M.matte, 0x15171a, x + 0.102, y + 0.015, s * 0.042);
+    k.box(0.008, 0.03, 0.045, M.glass, 0x9fb4c4, x + 0.106, y + 0.015, s * 0.042);
+    k.box(0.1, 0.01, 0.01, M.matte, 0x15171a, x + 0.05, y + 0.022, s * 0.098);
+  });
+  k.box(0.012, 0.01, 0.03, M.matte, 0x15171a, x + 0.102, y + 0.022, 0);
+  k.box(0.03, 0.03, 0.025, M.matte, 0xcf9a7e, x + 0.11, y - 0.015, 0);                  // nose
+}
+
 // ------------------------------------------------------------------ the lime city bike (no operator's name on it), and its rider
 function bubi() {
   const k = new Kit(), M = mats(), LIME = 0x96d21c, CH = 0xc4c9cd, BB: P2 = [-0.1, 0.28];
@@ -445,27 +480,16 @@ function bubi() {
   // the rider, after the mayor, who cycles to work: dark short hair, glasses, a navy blazer worn open over a white
   // shirt, no tie. Hips on the saddle, leaning to the bars (the legs and cranks move: Rider); the neck runs from inside
   // the shoulders into the head, so the head sits on the body from every side
-  const SKIN = 0xd9a487, JACKET = 0x1f2a44, SHIRT = 0xf1f1ee, TROUSERS = 0x2a2e37, HAIR = 0x2e221b, HIP: P2 = [-0.25, 1.01];
+  const { SKIN, JACKET, SHIRT, TROUSERS } = RIDER, HIP: P2 = [-0.25, 1.01];
   k.box(0.24, 0.17, 0.32, M.matte, TROUSERS, -0.24, 1.05, 0);
   k.bar([-0.24, 1.08], [-0.02, 1.5], 0.22, 0.36, M.matte, JACKET);
   k.box(0.2, 0.1, 0.4, M.matte, JACKET, -0.03, 1.47, 0, 0, 0, -0.45);           // shoulders
   // the blazer worn open: the white shirt shows down the whole front between its edges, which stand a little proud
   k.box(0.45, 0.02, 0.13, M.matte, SHIRT, -0.035, 1.24, 0, 0, 0, 1.088);
-  k.mirror((s) => k.box(0.46, 0.035, 0.035, M.matte, 0x18213a, -0.03, 1.238, s * 0.082, 0, 0, 1.088));
+  k.mirror((s) => k.box(0.46, 0.035, 0.035, M.matte, RIDER.LAPEL, -0.03, 1.238, s * 0.082, 0, 0, 1.088));
   k.cyl(0.055, 0.2, M.matte, SKIN, 0.02, 1.57, 0, 'y', 10);                     // neck
   k.box(0.13, 0.035, 0.15, M.matte, SHIRT, 0.015, 1.535, 0, 0, 0, -0.2);        // collar
-  k.add(new THREE.SphereGeometry(0.105, 14, 10), M.matte, SKIN, 0.04, 1.69, 0);
-  // hair: a cap over the top and the back, short at the sides
-  k.add(new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), M.matte, HAIR, 0.03, 1.695, 0, 0, 0, 0.28);
-  k.mirror((s) => k.box(0.03, 0.045, 0.02, M.matte, SKIN, 0.03, 1.69, s * 0.105));
-  // glasses: dark rims, the bridge and the arms
-  k.mirror((s) => {
-    k.box(0.012, 0.045, 0.06, M.matte, 0x15171a, 0.142, 1.705, s * 0.042);
-    k.box(0.008, 0.03, 0.045, M.glass, 0x9fb4c4, 0.146, 1.705, s * 0.042);
-    k.box(0.1, 0.01, 0.01, M.matte, 0x15171a, 0.09, 1.712, s * 0.098);
-  });
-  k.box(0.012, 0.01, 0.03, M.matte, 0x15171a, 0.142, 1.712, 0);
-  k.box(0.03, 0.03, 0.025, M.matte, 0xcf9a7e, 0.15, 1.675, 0);                  // nose
+  riderHead(k, 0.04, 1.69);
   k.mirror((s) => {
     k.tube([-0.03, 1.46, s * 0.18], [0.09, 1.27, s * 0.24], 0.045, M.matte, JACKET);
     k.tube([0.09, 1.27, s * 0.24], [0.19, 1.1, s * 0.29], 0.04, M.matte, JACKET);
@@ -473,7 +497,8 @@ function bubi() {
   });
   const spots: WheelSpot[] = [{ x: 0.56, z: 0, r: 0.33, front: true, w: 1 }, { x: -0.56, z: 0, r: 0.33, front: false, w: 1 }];
   const m = new Model('bubi', k.build(), wheelGeo(0.33, 0.045, 0.3, 0xc9ced2, { spokes: 18 }), spots);
-  m.rider = new Rider(BB, HIP, [CH, 0x1d1d1d, TROUSERS, TROUSERS, 0xe9e9e6, CH, 0x1d1d1d, TROUSERS, TROUSERS, 0xe9e9e6]);
+  m.newRider = () => new Rider(BB, HIP, [CH, 0x1d1d1d, TROUSERS, TROUSERS, RIDER.SHOE, CH, 0x1d1d1d, TROUSERS, TROUSERS, RIDER.SHOE]);
+  m.rider = m.newRider();
   m.g.add(m.rider.limbs);
   return m;
 }

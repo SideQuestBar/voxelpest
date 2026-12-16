@@ -56,6 +56,7 @@ jobs:
           MC_STATUS_URL: ${{ vars.MC_STATUS_URL }}
           UMAMI_URL: ${{ vars.UMAMI_URL }}
           UMAMI_ID: ${{ vars.UMAMI_ID }}
+          MULTIPLAYER_URL: ${{ vars.MULTIPLAYER_URL }}
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::the secret CLOUDFLARE_API_TOKEN is not set"; exit 1; }
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID

@@ -31,10 +31,10 @@ export class Car {
   kind: VehicleKind = 'taxi';
   spec: Spec = SPECS.taxi;
   flashing = false;     // the police car's lights
-  private braking = false;
+  braking = false;
   private readonly models = new Map<VehicleKind, Model>();
   private model: Model;
-  private steer = 0;
+  steer = 0;            // the front wheels' angle, radians
   course = 0;               // the way it moves: the heading, except in a slide (the camera follows this)
   private sliding = false;
   private slid = 0;         // seconds this slide has lasted
@@ -49,7 +49,7 @@ export class Car {
   private time = 0;
   private night = 0;
   private readonly winter = WINTER[new Date().getMonth()];
-  private readonly vel = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
   readonly chase: Chase;
   private readonly exhaust: Exhaust;
   private readonly streaks: Streaks;
@@ -67,6 +67,8 @@ export class Car {
   }
 
   get kmh() { return Math.abs(this.speed) * 3.6; }
+  // how the body lies (heading, pitch, roll and lean), as the others are told (net/)
+  get quat() { return this.model.g.quaternion; }
   // how far sideways it is going, radians (0: straight)
   get drift() { return wrapPi(this.heading - this.course); }
 

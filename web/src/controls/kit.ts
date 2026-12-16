@@ -204,6 +204,40 @@ export class Kit {
   }
 }
 
+// Limbs that move: boxes between two points of the side view (x forward, y up) at z, all one instanced mesh. The
+// bicycle's rider pedals with them (models.ts), people on foot walk with them (person.ts)
+export class Limbs {
+  readonly limbs: THREE.InstancedMesh;
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly v = new THREE.Vector3();
+  private readonly s = new THREE.Vector3();
+  private readonly z = new THREE.Vector3(0, 0, 1);
+  private static box: THREE.BufferGeometry | null = null;
+
+  constructor(colours: number[]) {
+    if (!Limbs.box) {
+      const k = new Kit();
+      k.box(1, 1, 1, mats().matte, 0xffffff, 0, 0, 0);
+      Limbs.box = k.geometry();
+    }
+    this.limbs = new THREE.InstancedMesh(Limbs.box, mats().matte, colours.length);
+    const c = new THREE.Color();
+    colours.forEach((col, i) => this.limbs.setColorAt(i, c.set(col)));
+    this.limbs.castShadow = true;
+    this.limbs.frustumCulled = false;
+    this.limbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  // limb i from a to b, t thick and w wide
+  protected seg(i: number, a: P2, b: P2, z: number, t: number, w: number) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    this.q.setFromAxisAngle(this.z, Math.atan2(dy, dx));
+    this.m.compose(this.v.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z), this.q, this.s.set(Math.hypot(dx, dy), t, w));
+    this.limbs.setMatrixAt(i, this.m);
+  }
+}
+
 // the bottom edge of a side outline from x0 (rear) to x1 (front) at height y, with wheel arches cut into it: [x, r]
 // round each axle (whose centre is at height ay)
 export function archedBottom(x0: number, x1: number, y: number, ay: number, arches: [number, number][]): P2[] {

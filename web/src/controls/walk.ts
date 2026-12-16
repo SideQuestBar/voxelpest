@@ -14,10 +14,10 @@ export class Walker {
   readonly feet = new THREE.Vector3();
   yaw = 0;          // radians, 0 looking along +x
   pitch = 0;
-  private vy = 0;
+  vy = 0;
   private grounded = false;
   private eye = EYE;
-  private readonly hv = new THREE.Vector2();
+  readonly hv = new THREE.Vector2();   // the speed over the ground: x and z, m/s
   swimming = false;
   private sprint = false;
   locked = false;

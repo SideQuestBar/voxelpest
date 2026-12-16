@@ -37,7 +37,7 @@ type Page = 'top' | 'places' | 'time' | 'settings' | 'pick';
 type Dir = 'u' | 'd' | 'l' | 'r';
 
 // what an Esc closes rather than opening the desktop app's menu
-const POPUPS = 'dialog[open], #places-panel:not([hidden]), #time-card:not([hidden]), #mc-panel:not([hidden])';
+const POPUPS = 'dialog[open], #places-panel:not([hidden]), #time-card:not([hidden]), #players-card:not([hidden]), #mc-panel:not([hidden])';
 const chev = (d: number) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d > 0 ? 'M6 3l5 5-5 5' : 'M10 3L5 8l5 5'}" fill="none"
   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 

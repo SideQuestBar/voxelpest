@@ -361,6 +361,8 @@ export class Flyer {
   }
 
   // the drone is flown from its own camera, always: no drag or wheel moves it
+  // the wheels are out (the jet's fold away), as the others are told (net/)
+  get gearDown() { return this.craft?.gear ? this.craft.gear.visible : this.onGround; }
   get fpv() { return this.kind === 'drone' && !this.outside; }
 
   // a hand over the picture where a drag swings the camera

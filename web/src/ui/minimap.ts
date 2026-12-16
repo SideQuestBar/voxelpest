@@ -4,6 +4,7 @@
 // north either way (the grid is turned 41.5° from it: meta.theta_deg). From far out it shows the coarse overview, at
 // street level the tiles of a finer level over it (engine/relief.ts). Drawn only when something changed.
 // A click on it in map mode flies there; in the other modes it switches between north up and ahead up.
+import { COLOURS } from '../net/names';
 import type { Meta } from '../meta';
 import type { Relief } from '../engine/relief';
 import { onSetting, setSetting, settings } from '../settings';
@@ -54,7 +55,8 @@ export class Minimap {
     text();
   }
 
-  update(v: MiniView) {
+  // dots: the other visitors (net/peers.ts): x, z in metres and the number of their colour (net/names.ts), each
+  update(v: MiniView, dots?: number[]) {
     if (!this.shown && !this.forced) return;
     this.view = v;
     this.up = settings.northUp ? this.north : v.heading;
@@ -62,7 +64,7 @@ export class Minimap {
     const u = dpr * Math.min(Math.max(css / 168, 0.8), 2);   // the marks grow with it on a big screen
     const k = size / 2 / v.radius;   // pixels a metre
     // the same picture to the pixel: nothing to do
-    const key = `${size}|${Math.round(v.x * k)}|${Math.round(v.z * k)}|${Math.round(this.up * 300)}|${Math.round(v.heading * 120)}|${Math.round(v.radius)}|${+v.arrow}|${this.relief.version}`;
+    const key = `${size}|${Math.round(v.x * k)}|${Math.round(v.z * k)}|${Math.round(this.up * 300)}|${Math.round(v.heading * 120)}|${Math.round(v.radius)}|${+v.arrow}|${this.relief.version}|${dots?.length ? dots.map((d, i) => (i % 3 === 2 ? d : Math.round(d * k))).join() : ''}`;
     if (key === this.last) return;
     this.last = key;
     const c = this.canvas, g = this.g, h = size / 2;
@@ -91,6 +93,15 @@ export class Minimap {
     }
     // the map's edge
     g.strokeStyle = 'rgba(255, 255, 255, .28)'; g.lineWidth = 1.5 / k; g.strokeRect(0, 0, W, D);
+    // the others: a dot each in their colour, a constant size on the picture
+    if (dots?.length) {
+      g.strokeStyle = '#14171a'; g.lineWidth = (1.6 * u) / k;
+      for (let i = 0; i < dots.length; i += 3) {
+        g.fillStyle = COLOURS[dots[i + 2]];
+        if (Math.hypot(dots[i] - v.x, dots[i + 1] - v.z) > v.radius) continue;
+        g.beginPath(); g.arc(dots[i], dots[i + 1], (3.6 * u) / k, 0, Math.PI * 2); g.stroke(); g.fill();
+      }
+    }
     g.restore();
     // you: an arrow the way you face, or a ring for the point the map looks at with a tick the way it looks
     const a = v.heading + phi;

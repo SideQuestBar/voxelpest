@@ -348,3 +348,14 @@ export const buildCraft = (k: AircraftKind) => {
   c.g.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).frustumCulled = false; });
   return c;
 };
+
+// Another of the same, for somebody else's aircraft (net/avatars.ts): the same geometry and materials under a tree of
+// its own, the moving parts found in it by their place in the original's. No shadow in the sun's map (as Model.copy)
+export function copyCraft(c: Craft): Craft {
+  const g = c.g.clone(), from: THREE.Object3D[] = [], to: THREE.Object3D[] = [];
+  c.g.traverse((o) => from.push(o));
+  g.traverse((o) => { to.push(o); o.castShadow = false; });
+  const twin = <T extends THREE.Object3D>(o: T) => to[from.indexOf(o)] as T;
+  return { g, spin: c.spin.map(twin), spinAxis: c.spinAxis, tail: c.tail && twin(c.tail), blur: c.blur.map(twin), glow: c.glow,
+    gear: c.gear && twin(c.gear), burner: c.burner && twin(c.burner) };
+}

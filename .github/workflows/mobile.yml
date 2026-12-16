@@ -31,6 +31,7 @@ env:
   MC_STATUS_URL: ${{ vars.MC_STATUS_URL }}
   UMAMI_URL: ${{ vars.UMAMI_URL }}
   UMAMI_ID: ${{ vars.UMAMI_ID }}
+  MULTIPLAYER_URL: ${{ vars.MULTIPLAYER_URL }}
 
 jobs:
   android:

@@ -34,6 +34,8 @@ export class Ui {
   private pad = false;
   private toastTimer = 0;
   private readonly views: [string, View][];
+  private readonly online = $('#online');
+  private onlineNow: [number, number] = [0, 0];
   private readonly time: TimeCard;
   private readonly tileFill = $('#tilebar i');
   private readonly tileText = $('#status .txt');
@@ -151,6 +153,7 @@ export class Ui {
       if (typeof v === 'string') e.textContent = v;
     }
     $<HTMLInputElement>('#places-search').placeholder = t.search;
+    this.setOnline(...this.onlineNow);
     $('#about-text').innerHTML = `${t.aboutHtml}<p class="legal">${t.credits}</p>`;
     $('#tut-btn').setAttribute('aria-label', t.tutAgain);
     $('#tut-btn').title = t.tutAgain;
@@ -217,6 +220,23 @@ export class Ui {
     const svg = document.querySelector(`#picker button[data-vehicle="${key}"] svg, #picker button[data-aircraft="${key}"] svg`);
     $('.ico', b).replaceChildren(...(svg ? [svg.cloneNode(true)] : []));
     $('b', b).textContent = name;
+  }
+
+  // this visitor's nickname and colour among the others (net/names.ts), in the chip
+  setNick(name: string, colour: string) {
+    $('em', this.online).textContent = name;
+    this.online.style.setProperty('--me', colour);
+  }
+
+  // how many are here (net/multiplayer.ts), this visitor among them, and how many of them are out in the city rather
+  // than over the map; 0: not connected, no chip
+  setOnline(online: number, playing: number) {
+    this.onlineNow = [online, playing];
+    this.online.parentElement!.hidden = online < 1;
+    $('b', this.online).textContent = String(online);
+    const text = T().online(online, playing);
+    this.online.title = text;
+    this.online.setAttribute('aria-label', text);
   }
 
   // tiles on their way: a chip at the bottom in the middle, with how much of this batch has arrived along its edge; it
