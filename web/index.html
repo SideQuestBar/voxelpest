@@ -65,24 +65,40 @@
   <div id="app"></div>
   <div id="labels"></div>
 
+  <!-- the top row: who made it on the left, the modes in the middle (a tab bar at the bottom on an upright phone),
+       the clock, the search and the menu on the right. style.css lays it out per input: mouse, controller, touch -->
   <header id="top">
     <div id="brand">
       <h1><span data-t="title">Budapest</span> <em data-t="titleTail">in voxels</em></h1>
+      <div id="maker">
+        <a id="sq" href="https://side-quest.bar" target="_blank" rel="noopener">
+          <img src="sidequest/mug.png" alt="" />
+          <span><small>made by</small><b>SideQuest Bar</b><em>gaming bar · Klauzál u. 26-28</em></span>
+        </a>
+        <button id="sq-where" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s-5-4.6-5-8.6a5 5 0 0110 0C13 10.4 8 15 8 15z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="6.4" r="1.8" fill="currentColor"/></svg><span>on the map</span></button>
+      </div>
+      <!-- on touch screens: the vehicle or the aircraft, which opens the menu's list of them -->
+      <button id="pick-btn" class="chip" hidden><span class="ico"></span><b></b><svg class="more" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
-    <div id="switches">
-      <div id="modes" class="seg" role="group">
+    <nav id="modebar">
+      <div class="mb-row">
+        <kbd class="pk pk-view" aria-hidden="true"></kbd>
+        <div id="modes" class="seg" role="group">
         <button data-mode="map" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l4.5-1.5 5 2L15 2v11l-4.5 1.5-5-2L1 14z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 1.5v11M10.5 3.5v11" stroke="currentColor" stroke-width="1.2"/></svg><span data-t="modeMap">Map</span></button>
         <button data-mode="walk"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="9" cy="2.6" r="1.6" fill="currentColor"/><path d="M8.6 5.2L6.4 9l2.6 1.8L7.8 15M8.6 5.2l2.6 2.6 2.2.4M6.4 9L4 15M8.6 5.2L5.6 6.4 4.2 8.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="modeWalk">Walk</span></button>
         <button data-mode="drive"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 10.5V8l1.6-3.6h8.8L14 8v2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="4.6" cy="11.4" r="1.5" fill="currentColor"/><circle cx="11.4" cy="11.4" r="1.5" fill="currentColor"/><rect x="6.4" y="2.4" width="3.2" height="1.4" rx=".3" fill="currentColor"/></svg><span data-t="modeDrive">Drive</span></button>
         <button data-mode="fly"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4c.7 0 1 .8 1 1.6v3.4l5.4 2.8v1.5L9 9.4v2.8l1.8 1.3v1.2L8 14l-2.8.7v-1.2L7 12.2V9.4l-5.4 1.3V9.2L7 6.4V3c0-.8.3-1.6 1-1.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span data-t="modeFly">Fly</span></button>
+        </div>
       </div>
-      <div id="aircraft" class="seg" role="group" aria-label="Aircraft">
+      <div id="picker">
+        <kbd class="pk pk-lb" aria-hidden="true"></kbd>
+        <div id="aircraft" class="seg" role="group" aria-label="Aircraft">
         <button data-aircraft="drone" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="3.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12.5" cy="3.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="3.5" cy="12.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12.5" cy="12.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="1.4"/><rect x="6.3" y="6.3" width="3.4" height="3.4" rx=".6" fill="currentColor"/></svg><span data-t="aDrone">FPV drone</span></button>
         <button data-aircraft="plane" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.4c.7 0 1 .8 1 1.6v3.4l5.4 2.8v1.5L9 9.4v2.8l1.8 1.3v1.2L8 14l-2.8.7v-1.2L7 12.2V9.4l-5.4 1.3V9.2L7 6.4V3c0-.8.3-1.6 1-1.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span data-t="aPlane">Small plane</span></button>
         <button data-aircraft="heli" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3h13M8 3v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M4.5 6.5h5.2c1.5 0 2.6 1.1 2.6 2.4v.6c0 .8-.6 1.5-1.4 1.5H5.4C4.1 11 3.4 10 3.4 8.8v-.9c0-.8.5-1.4 1.1-1.4zM12.3 8.6h2.5l.6-1.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/><path d="M4.5 13.2h7.4M6 11v2.2M10 11v2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span data-t="aHeli">Helicopter</span></button>
         <button data-aircraft="jet" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l1.1 4.6 5.4 5.6v1.4L9.2 11.4l.3 2 1.3.9v.7L8 14.4l-2.8.6v-.7l1.3-.9.3-2-5.3 1.4v-1.4l5.4-5.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span data-t="aJet">Fighter jet</span></button>
-      </div>
-      <div id="vehicles" class="seg" role="group" aria-label="Vehicle">
+        </div>
+        <div id="vehicles" class="seg" role="group" aria-label="Vehicle">
         <button data-vehicle="taxi" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 10.5V8l1.6-3.6h8.8L14 8v2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.6" cy="11.4" r="1.5" fill="currentColor"/><circle cx="11.4" cy="11.4" r="1.5" fill="currentColor"/><rect x="6.4" y="2.4" width="3.2" height="1.4" rx=".3" fill="currentColor"/></svg><span data-t="vTaxi">Taxi</span></button>
         <button data-vehicle="trabant" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.4 12.4V7.6c0-.6.3-1 .9-1.2l1.6-.6 1.1-2.6h4l1.1 2.6 1.6.6c.6.2.9.6.9 1.2v4.8M1.6 11h12.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.7" cy="8.6" r="1.25" fill="currentColor"/><circle cx="11.3" cy="8.6" r="1.25" fill="currentColor"/><path d="M6.9 8.2h2.2M6.9 9.2h2.2" stroke="currentColor" stroke-width="1"/></svg><span data-t="vTrabant">Trabant 601</span></button>
         <button data-vehicle="police" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11V8.4l1.6-3.2h8.8L14 8.4V11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.6" cy="11.6" r="1.5" fill="currentColor"/><circle cx="11.4" cy="11.6" r="1.5" fill="currentColor"/><rect x="4.4" y="2" width="3.4" height="1.9" rx=".5" fill="#3a66ff"/><rect x="8.2" y="2" width="3.4" height="1.9" rx=".5" fill="#e0352b"/></svg><span data-t="vPolice">Police</span></button>
@@ -90,24 +106,70 @@
         <button data-vehicle="bubi" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.6" cy="10.9" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12.4" cy="10.9" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.6 10.9l2.7-4.6h4.3l1.8 4.6M6.3 6.3l2.4 4.6H3.6M10.6 6.3l.5-2h1.5M5.4 4.6h1.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="vBubi">Bubi</span></button>
         <button data-vehicle="bus" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.4" y="2.8" width="13.2" height="8.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4 7.2h13.2M5.8 2.8v4.4M10.2 2.8v4.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.6" cy="12" r="1.4" fill="currentColor"/><circle cx="11.4" cy="12" r="1.4" fill="currentColor"/></svg><span data-t="vBus">BKK bus</span></button>
         <button id="flash-btn" aria-pressed="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.8 12.2V8.6a3.2 3.2 0 016.4 0v3.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 12.6h9.6M8 1.8v1.7M3.1 4l1.2 1.2M12.9 4l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <kbd class="pk pk-rb" aria-hidden="true"></kbd>
       </div>
+    </nav>
+    <div id="tools">
+      <div id="time-pop">
+      <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 16 16"><path d="M10.8 1.6A6.6 6.6 0 1014.4 11 5.4 5.4 0 0110.8 1.6z" fill="currentColor"/></symbol>
+      <symbol id="i-flake" viewBox="0 0 16 16"><path d="M8 1v14M2 4.5l12 7M2 11.5l12-7M6 2.4L8 4l2-1.6M6 13.6L8 12l2 1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 16 16"><path d="M5 13a3 3 0 01-.4-5.97 4 4 0 017.6-.6A3 3 0 0112 13z" fill="currentColor"/></symbol>
+      <symbol id="i-leaf" viewBox="0 0 16 16"><path d="M6.2 9.8C5.4 5.4 8.6 2.6 13.6 2.4c.2 5-2.8 8.2-7.4 7.4z" fill="currentColor"/><path d="M2.4 13.6l6.8-6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-twig" viewBox="0 0 16 16"><path d="M8 15V2.6M8 10.4L4.2 6.6V3.4M8 8.2l3.6-3.6M11.6 4.6l.9-2.2M4.2 6.6l-2 .4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-rain" viewBox="0 0 16 16"><path d="M4.8 9.6a2.5 2.5 0 01-.3-4.98 3.4 3.4 0 016.5-.5 2.5 2.5 0 01.2 5.48z" fill="currentColor"/><path d="M5.6 11.6l-.9 2.6M8.6 11.6l-.9 2.6M11.6 11.6l-.9 2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      </svg>
+      <button id="time-btn" class="tool" aria-expanded="false" aria-controls="time-card" data-w="clear">
+      <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-sun"/></svg>
+      <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-moon"/></svg>
+      <svg class="cloud" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cloud"/></svg>
+      <svg class="rain" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-rain"/></svg>
+      <svg class="flake" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-flake"/></svg>
+      <span id="time-date" hidden></span><span id="time-now">12:00</span>
+      </button>
+      <div id="time-card" role="group" aria-labelledby="time-title" hidden>
+      <div class="time-head">
+      <b id="time-title" data-t="dateTime">Date and time</b>
+      <button id="live" aria-pressed="false"><i aria-hidden="true"></i><span data-t="live">Live</span></button>
+      </div>
+      <div id="date" class="seg" role="slider" tabindex="0" aria-label="Date" aria-valuemin="1" aria-valuemax="365" aria-valuenow="172" aria-valuetext="21 June">
+      <span class="year" aria-hidden="true"></span>
+      <span class="thumb"><svg class="leaf" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-leaf"/></svg><svg class="twig" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-twig"/></svg><output id="date-label">21 Jun</output></span>
+      </div>
+      <div id="hour" class="seg" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="24" aria-valuenow="12" aria-valuetext="12:00">
+      <span class="day" aria-hidden="true"></span>
+      <span class="tick" style="--h: 0">0</span><span class="tick" style="--h: 6">6</span><span class="tick" style="--h: 12">12</span><span class="tick" style="--h: 18">18</span><span class="tick" style="--h: 24">24</span>
+      <span class="thumb"><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-sun"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-moon"/></svg><output id="hour-label">12:00</output></span>
+      </div>
+      <div id="weather" class="seg" role="group" aria-label="Weather">
+      <button data-w="clear" aria-pressed="true"><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-sun"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-moon"/></svg><span data-t="clear">Clear</span></button>
+      <button data-w="cloudy" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cloud"/></svg><span data-t="cloudy">Cloudy</span></button>
+      <button data-w="rain" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-rain"/></svg><span data-t="rain">Rain</span></button>
+      <button data-w="snow" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-flake"/></svg><span data-t="snow">Snow</span></button>
+      </div>
+      </div>
+      </div>
+      <nav id="places">
+      <button id="places-toggle" class="tool" aria-expanded="false" aria-controls="places-panel"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4L14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="places">Places</span></button>
+      <div id="places-panel" hidden>
+      <button id="bar-go" class="bar-go"><img src="sidequest/mug.png" alt="" /><span data-t="goBar">Go to SideQuest Bar</span></button>
+      <input id="places-search" type="text" autocomplete="off" spellcheck="false" />
+      <ul id="places-list"></ul>
+      </div>
+      </nav>
       <div id="lang" class="seg" role="group" aria-label="Language">
-        <button data-lang="en" lang="en">EN</button><button data-lang="hu" lang="hu">HU</button>
+      <button data-lang="en" lang="en">EN</button><button data-lang="hu" lang="hu">HU</button>
       </div>
+      <button id="tut-btn" class="tool square" aria-label="How to move round" title="How to move round">?</button>
       <button id="vr-btn" class="tool square" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 4.8h11.6a1.2 1.2 0 011.2 1.2v4.6a1.2 1.2 0 01-1.2 1.2h-3L9 9.9H7l-1.8 1.9h-3A1.2 1.2 0 011 10.6V6a1.2 1.2 0 011.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="4.9" cy="8" r="1.1" fill="currentColor"/><circle cx="11.1" cy="8" r="1.1" fill="currentColor"/></svg></button>
       <button id="fs-btn" class="tool square" hidden><svg class="enter" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="exit" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button id="menu-btn" class="tool square" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      <button id="menu-btn" class="tool square" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span data-t="menu">Menu</span><kbd class="pk pk-menu" aria-hidden="true"></kbd></button>
     </div>
   </header>
 
   <aside id="promo">
-    <div class="sq-row">
-      <a id="sq" href="https://side-quest.bar" target="_blank" rel="noopener">
-        <img src="sidequest/mug.png" alt="" />
-        <span><small>made by</small><b>SideQuest Bar</b><em>gaming bar · Klauzál u. 26-28</em></span>
-      </a>
-      <button id="sq-where" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s-5-4.6-5-8.6a5 5 0 0110 0C13 10.4 8 15 8 15z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="6.4" r="1.8" fill="currentColor"/></svg><span>on the map</span></button>
-    </div>
     <button id="mc" aria-expanded="false" aria-controls="mc-panel">
       <svg class="mc-block" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges">
         <rect width="8" height="8" fill="#866043"/><rect width="8" height="3" fill="#5d9b3a"/>
@@ -121,61 +183,9 @@
     <div id="mc-panel" hidden></div>
   </aside>
 
-  <nav id="places">
-    <button id="places-toggle" aria-expanded="false" aria-controls="places-panel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s-5-4.6-5-8.6a5 5 0 0110 0C13 10.4 8 15 8 15z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="6.4" r="1.8" fill="currentColor"/></svg><span data-t="places">Places</span></button>
-    <div id="places-panel" hidden>
-      <button id="bar-go" class="bar-go"><img src="sidequest/mug.png" alt="" /><span data-t="goBar">Go to SideQuest Bar</span></button>
-      <input id="places-search" type="text" autocomplete="off" spellcheck="false" />
-      <ul id="places-list"></ul>
-    </div>
-  </nav>
-
-  <footer id="bar">
-    <div id="time-pop">
-      <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-        <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-        <symbol id="i-moon" viewBox="0 0 16 16"><path d="M10.8 1.6A6.6 6.6 0 1014.4 11 5.4 5.4 0 0110.8 1.6z" fill="currentColor"/></symbol>
-        <symbol id="i-flake" viewBox="0 0 16 16"><path d="M8 1v14M2 4.5l12 7M2 11.5l12-7M6 2.4L8 4l2-1.6M6 13.6L8 12l2 1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-        <symbol id="i-cloud" viewBox="0 0 16 16"><path d="M5 13a3 3 0 01-.4-5.97 4 4 0 017.6-.6A3 3 0 0112 13z" fill="currentColor"/></symbol>
-        <symbol id="i-leaf" viewBox="0 0 16 16"><path d="M6.2 9.8C5.4 5.4 8.6 2.6 13.6 2.4c.2 5-2.8 8.2-7.4 7.4z" fill="currentColor"/><path d="M2.4 13.6l6.8-6.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-        <symbol id="i-twig" viewBox="0 0 16 16"><path d="M8 15V2.6M8 10.4L4.2 6.6V3.4M8 8.2l3.6-3.6M11.6 4.6l.9-2.2M4.2 6.6l-2 .4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-        <symbol id="i-rain" viewBox="0 0 16 16"><path d="M4.8 9.6a2.5 2.5 0 01-.3-4.98 3.4 3.4 0 016.5-.5 2.5 2.5 0 01.2 5.48z" fill="currentColor"/><path d="M5.6 11.6l-.9 2.6M8.6 11.6l-.9 2.6M11.6 11.6l-.9 2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-      </svg>
-      <button id="time-btn" class="tool" aria-expanded="false" aria-controls="time-card" data-w="clear">
-        <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-sun"/></svg>
-        <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-moon"/></svg>
-        <svg class="cloud" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cloud"/></svg>
-        <svg class="rain" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-rain"/></svg>
-        <svg class="flake" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-flake"/></svg>
-        <span id="time-date" hidden></span><span id="time-now">12:00</span>
-      </button>
-      <div id="time-card" role="group" aria-labelledby="time-title" hidden>
-        <div class="time-head">
-          <b id="time-title" data-t="dateTime">Date and time</b>
-          <button id="live" aria-pressed="false"><i aria-hidden="true"></i><span data-t="live">Live</span></button>
-        </div>
-        <div id="date" class="seg" role="slider" tabindex="0" aria-label="Date" aria-valuemin="1" aria-valuemax="365" aria-valuenow="172" aria-valuetext="21 June">
-          <span class="year" aria-hidden="true"></span>
-          <span class="thumb"><svg class="leaf" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-leaf"/></svg><svg class="twig" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-twig"/></svg><output id="date-label">21 Jun</output></span>
-        </div>
-        <div id="hour" class="seg" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="24" aria-valuenow="12" aria-valuetext="12:00">
-          <span class="day" aria-hidden="true"></span>
-          <span class="tick" style="--h: 0">0</span><span class="tick" style="--h: 6">6</span><span class="tick" style="--h: 12">12</span><span class="tick" style="--h: 18">18</span><span class="tick" style="--h: 24">24</span>
-          <span class="thumb"><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-sun"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-moon"/></svg><output id="hour-label">12:00</output></span>
-        </div>
-        <div id="weather" class="seg" role="group" aria-label="Weather">
-          <button data-w="clear" aria-pressed="true"><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-sun"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-moon"/></svg><span data-t="clear">Clear</span></button>
-          <button data-w="cloudy" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cloud"/></svg><span data-t="cloudy">Cloudy</span></button>
-          <button data-w="rain" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-rain"/></svg><span data-t="rain">Rain</span></button>
-          <button data-w="snow" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-flake"/></svg><span data-t="snow">Snow</span></button>
-        </div>
-      </div>
-    </div>
-    <button id="names" class="tool toggle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 2.6h11.6v7H9.4L8 12.4 6.6 9.6H2.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="on" d="M4.6 5h6.8M5.6 7.2h4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="off" d="M2 14L14 1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span data-t="names">Names</span></button>
-    <button id="tut-btn" class="tool round" aria-label="How to move round" title="How to move round">?</button>
-    <button id="about-btn" class="tool"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.2v4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="about">About</span></button>
-    <span id="credits"></span>
-  </footer>
+  <button id="credits" type="button"></button>
+  <!-- a controller in the hands: what its buttons do in this mode (ui/padhints.ts) -->
+  <div id="padhints" aria-hidden="true"></div>
   <div id="status" aria-hidden="true"><span class="blocks"><i></i><i></i><i></i></span><span class="txt"></span><span id="tilebar"><i></i></span></div>
   <button id="locate" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle class="dot" cx="8" cy="8" r="2" fill="currentColor"/><path d="M8 .8v2.6M8 12.6v2.6M.8 8h2.6M12.6 8h2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
 

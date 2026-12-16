@@ -11,7 +11,7 @@ function fullscreen() {
   return outerWidth >= screen.width && outerHeight >= screen.height && innerHeight >= screen.height - 1;
 }
 
-function active(p: Pad) {
+export function active(p: Pad) {
   return p.on && (p.lx !== 0 || p.ly !== 0 || p.rx !== 0 || p.ry !== 0 || p.lt > 0 || p.rt > 0 || p.held.some(Boolean));
 }
 

@@ -1,4 +1,5 @@
-// The minimap: the city from above round where you are (or round what the map looks at), in a round window with a
+// The minimap: the city from above round where you are (or round what the map looks at), in a round window (framed
+// like the page's chips: style.css; bottom left with a mouse or a controller, under the tools on touch screens) with a
 // compass on its rim. It turns with the view, so ahead is up, unless the settings keep north up; the N on the rim shows
 // north either way (the grid is turned 41.5° from it: meta.theta_deg). From far out it shows the coarse overview, at
 // street level the tiles of a finer level over it (engine/relief.ts). Drawn only when something changed.
@@ -58,6 +59,7 @@ export class Minimap {
     this.view = v;
     this.up = settings.northUp ? this.north : v.heading;
     const css = this.canvas.clientWidth || 168, dpr = Math.min(devicePixelRatio || 1, 2), size = Math.round(css * dpr);
+    const u = dpr * Math.min(Math.max(css / 168, 0.8), 2);   // the marks grow with it on a big screen
     const k = size / 2 / v.radius;   // pixels a metre
     // the same picture to the pixel: nothing to do
     const key = `${size}|${Math.round(v.x * k)}|${Math.round(v.z * k)}|${Math.round(this.up * 300)}|${Math.round(v.heading * 120)}|${Math.round(v.radius)}|${+v.arrow}|${this.relief.version}`;
@@ -68,7 +70,7 @@ export class Minimap {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, size, size);
     g.save();
-    g.beginPath(); g.arc(h, h, h - 1, 0, Math.PI * 2); g.clip();
+    g.beginPath(); g.arc(h, h, h, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#2b2e32'; g.fillRect(0, 0, size, size);
     const phi = -Math.PI / 2 - this.up, W = this.meta.W * this.meta.vox, D = this.meta.D * this.meta.vox;
     g.translate(h, h); g.rotate(phi); g.scale(k, k); g.translate(-v.x, -v.z);
@@ -91,7 +93,7 @@ export class Minimap {
     g.strokeStyle = 'rgba(255, 255, 255, .28)'; g.lineWidth = 1.5 / k; g.strokeRect(0, 0, W, D);
     g.restore();
     // you: an arrow the way you face, or a ring for the point the map looks at with a tick the way it looks
-    const a = v.heading + phi, u = dpr;
+    const a = v.heading + phi;
     g.save();
     g.translate(h, h); g.rotate(a);
     if (v.arrow) {
@@ -103,10 +105,12 @@ export class Minimap {
     }
     g.restore();
     // the rim and the compass: ticks at east, south and west, N in its red chip at north
-    g.strokeStyle = 'rgba(20, 23, 26, .92)'; g.lineWidth = 3 * u;
-    g.beginPath(); g.arc(h, h, h - 1.5 * u, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = 'rgba(29, 35, 40, .35)'; g.lineWidth = 1;
-    g.beginPath(); g.arc(h, h, h - 0.5, 0, Math.PI * 2); g.stroke();
+    // a soft dark edge inside the frame, so the picture sits in it
+    const rim = g.createRadialGradient(h, h, h - 12 * u, h, h, h);
+    rim.addColorStop(0, 'rgba(20, 23, 26, 0)'); rim.addColorStop(1, 'rgba(20, 23, 26, .5)');
+    g.fillStyle = rim; g.beginPath(); g.arc(h, h, h, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(20, 23, 26, .55)'; g.lineWidth = 1.2 * u;
+    g.beginPath(); g.arc(h, h, h - 0.6 * u, 0, Math.PI * 2); g.stroke();
     const n = this.north + phi;
     g.strokeStyle = 'rgba(255, 255, 255, .8)'; g.lineWidth = 1.6 * u; g.lineCap = 'round';
     for (let q = 1; q < 4; q++) {
@@ -114,7 +118,7 @@ export class Minimap {
       g.beginPath(); g.moveTo(h + Math.cos(t) * (h - 3 * u), h + Math.sin(t) * (h - 3 * u)); g.lineTo(h + Math.cos(t) * (h - 9 * u), h + Math.sin(t) * (h - 9 * u)); g.stroke();
     }
     const nx = h + Math.cos(n) * (h - 11 * u), ny = h + Math.sin(n) * (h - 11 * u);
-    g.fillStyle = '#c8231c'; g.beginPath(); g.arc(nx, ny, 8 * u, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#b5513f'; g.beginPath(); g.arc(nx, ny, 8 * u, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 1.4 * u; g.stroke();
     g.fillStyle = '#fff'; g.font = `800 ${Math.round(10.5 * u)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('N', nx, ny + 0.5 * u);

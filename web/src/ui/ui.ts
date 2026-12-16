@@ -1,6 +1,7 @@
-// The page round the map: the mode switch (map, walk, drive, fly), the language switch, the places menu with its search,
-// the time of day and the weather (ui/time.ts), names, the help line for the current mode, the tiles still loading, the
-// speedometer, the about box.
+// The page round the map: the mode switch (map, walk, drive, fly), the language switch, the search for places and
+// addresses, the time of day and the weather (ui/time.ts), the chip for the vehicle or aircraft where their row doesn't
+// fit, the tiles still loading, the speedometer, the about box. style.css lays it out for a mouse, a controller or
+// fingers (ui/profile.ts).
 import { addressesReady, loadAddresses, searchAddresses, type Place } from '../addresses';
 import { changelogHtml } from './changelog';
 import { appVersion } from './desktop';
@@ -23,9 +24,9 @@ export interface UiHandlers {
   date(d: number): void;
   weather(k: Kind): void;
   live(on: boolean): void;
-  names(on: boolean): void;
   tutorial(): void;
   menu(): void;
+  pick(): void;   // the list of vehicles or aircraft
 }
 
 export class Ui {
@@ -33,7 +34,6 @@ export class Ui {
   private pad = false;
   private toastTimer = 0;
   private readonly views: [string, View][];
-  private readonly names = $<HTMLButtonElement>('#names');
   private readonly time: TimeCard;
   private readonly tileFill = $('#tilebar i');
   private readonly tileText = $('#status .txt');
@@ -52,14 +52,7 @@ export class Ui {
     };
     for (const b of document.querySelectorAll<HTMLButtonElement>('#lang button')) b.onclick = () => setLang(b.dataset.lang as Lang);
     this.time = new TimeCard({ hour: on.hour, date: on.date, weather: on.weather, live: on.live, opened: () => this.closePlaces() });
-    this.names.onclick = () => {
-      const show = this.names.getAttribute('aria-pressed') !== 'true';
-      this.setNames(show);
-      on.names(show);
-    };
-    // the tiles chip sits over the bar, however tall that is
-    const bar = $('#bar');
-    new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', `${bar.offsetHeight}px`)).observe(bar);
+    $('#pick-btn').onclick = (e) => { on.pick(); if (e.detail) (e.currentTarget as HTMLElement).blur(); };
     $('#bar-go').onclick = () => { on.bar(); this.closePlaces(); };
     $('#tut-btn').onclick = () => on.tutorial();
     $('#menu-btn').onclick = (e) => { on.menu(); if (e.detail) (e.currentTarget as HTMLElement).blur(); };
@@ -86,7 +79,7 @@ export class Ui {
       if (inside) toggle.focus();
     });
     const about = $<HTMLDialogElement>('#about');
-    $('#about-btn').onclick = () => about.showModal();
+    $('#credits').onclick = () => about.showModal();
     this.about = () => about.showModal();
     about.onclick = (e) => { if (e.target === about) about.close(); };
     $('#about-close').onclick = () => about.close();
@@ -158,14 +151,14 @@ export class Ui {
       if (typeof v === 'string') e.textContent = v;
     }
     $<HTMLInputElement>('#places-search').placeholder = t.search;
-    $('#about-text').innerHTML = t.aboutHtml;
-    $('#about-btn').setAttribute('aria-label', t.about);
+    $('#about-text').innerHTML = `${t.aboutHtml}<p class="legal">${t.credits}</p>`;
     $('#tut-btn').setAttribute('aria-label', t.tutAgain);
     $('#tut-btn').title = t.tutAgain;
     for (const [id, label] of [['#menu-btn', t.menu], ['#vr-btn', t.vrEnter]] as const) { $(id).setAttribute('aria-label', label); $(id).title = label; }
-    this.names.setAttribute('aria-label', t.names);
     document.title = `${t.title} ${t.titleTail}`;
-    $('#credits').textContent = t.credits;
+    $('#credits').textContent = t.creditsShort;
+    $('#places-toggle').setAttribute('aria-label', t.places);
+    $('#pick-btn').title = t.pickTitle;
     for (const b of document.querySelectorAll<HTMLButtonElement>('#lang button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang()));
     this.list($<HTMLInputElement>('#places-search').value);
     this.setMode(this.mode);
@@ -214,7 +207,17 @@ export class Ui {
   get timeOpen() { return this.time.isOpen; }
   setWeather(k: Kind) { this.time.setWeather(k); }
   setLive(on: boolean) { this.time.setLive(on); }
-  setNames(on: boolean) { this.names.setAttribute('aria-pressed', String(on)); }
+
+  // the chip for what is driven or flown: its picture (the one on its button in the row) and its name
+  setPick(key: string | null, name = '') {
+    const b = $('#pick-btn');
+    b.hidden = !key;
+    if (!key || b.dataset.key === `${key}|${name}`) return;
+    b.dataset.key = `${key}|${name}`;
+    const svg = document.querySelector(`#picker button[data-vehicle="${key}"] svg, #picker button[data-aircraft="${key}"] svg`);
+    $('.ico', b).replaceChildren(...(svg ? [svg.cloneNode(true)] : []));
+    $('b', b).textContent = name;
+  }
 
   // tiles on their way: a chip at the bottom in the middle, with how much of this batch has arrived along its edge; it
   // fades once nothing has been loading for a moment

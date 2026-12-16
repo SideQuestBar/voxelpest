@@ -81,11 +81,12 @@ export class Menu {
 
   get open() { return this.dlg.open; }
 
-  show() {
+  // page: straight to one of its pages (the vehicles or the aircraft, from their chip on a phone)
+  show(page: Page = 'top') {
     if (this.open) return;
     track('menu');
     document.exitPointerLock?.();
-    this.page = 'top';
+    this.page = page;
     this.next = null;
     this.dlg.showModal();
     this.render();

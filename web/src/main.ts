@@ -28,6 +28,8 @@ import { budapestDay, dateOf, dayName, loadClimate, parseDay, snowy, yearDays } 
 import { desktop, mobileApp, noLinks, stripLinks } from './ui/desktop';
 import { fullscreenButton } from './ui/fullscreen';
 import { padCursor } from './ui/cursor';
+import { inputProfile } from './ui/profile';
+import { PadHints } from './ui/padhints';
 import { Labels } from './ui/labels';
 import { Locate } from './ui/locate';
 import { Pin } from './ui/pin';
@@ -157,9 +159,9 @@ const ui = new Ui(meta, {
   date: (d) => { manual(); setDay(d); trackSoon('date', dateData(), 8000); },
   weather: (k) => { manual(); setWeather(k); track('weather', { weather: k }); },
   live: (on) => { setLive(on); track('live', { on }); },
-  names: (on) => { setSetting('names', on); track('names', { on }); },
   tutorial: () => { tutorial.show(mode); track('help', { tab: mode }); },
   menu: () => menu.toggle(),
+  pick: () => menu.show('pick'),
 });
 ui.setHour(hour);
 // live unless the URL sets the hour or the weather (?snow=1 from older links), or says live=0
@@ -206,7 +208,6 @@ const labels = new Labels($('#labels'), meta.labels, (l) => goLabel(l));
 // what the settings switch on and off (settings.ts; the minimap and the instruments listen for themselves)
 function applySettings() {
   labels.on = settings.names;
-  ui.setNames(settings.names);
   document.body.classList.toggle('no-speed', !settings.speed);
 }
 onSetting((_, key) => { applySettings(); track('setting', { key, on: settings[key] === true || settings[key] === 'all' }); });
@@ -594,6 +595,39 @@ input.onPad = (on) => {
 // weather, the bar, help), which then has the controller to itself for the frame
 const MODES: Mode[] = ['map', 'walk', 'drive', 'fly'];
 const cursor = padCursor();
+// how the page is held (a mouse, a controller, fingers): style.css lays it out for each; with a controller the page
+// names its buttons
+const room = { key: '', at: 0 };
+const profile = inputProfile(() => { room.key = ''; redraw = true; });
+const hints = new PadHints();
+// The room the page's pieces take round the flight instruments and the drone's OSD, measured when the layout may have
+// changed (and once a second: a card opening, the language)
+function measure(now: number) {
+  const key = `${vw}|${vh}|${mode}|${profile.now}|${settings.minimap}`;
+  if (key === room.key && now - room.at < 1000) return;
+  room.key = key; room.at = now;
+  const rect = (sel: string) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && r.width && r.height ? r : null; };
+  const top = rect('#top'), mm = settings.minimap ? rect('#minimap') : null, tabs = rect('#modebar');
+  const tall = !!tabs && tabs.top > vh / 2;   // an upright phone: the modes are a tab bar at the bottom
+  const low = mm && mm.top > vh / 2 ? mm : null, i = flyHud.inset;
+  i.top = (top?.bottom ?? 40) + 6;
+  i.right = mm && !low ? mm.width + 12 : 0;
+  i.left = low ? low.right : 0;
+  i.bottom = tall ? vh - tabs.top + 8 : 12;
+  i.side = 0;
+  if (!tall) for (const r of [low, rect('#touch .stick'), rect('#touch .pedals')]) if (r) i.side = Math.max(i.side, (r.left < vw / 2 ? r.right : vw - r.left) + 10);
+  flyHud.scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+}
+// the chip that names what is driven or flown, where the row of them doesn't fit
+let picked = '';
+function showPick() {
+  const key = `${mode}|${car.kind}|${flyer.kind}|${lang()}`;
+  if (key === picked) return;
+  picked = key;
+  if (mode === 'drive') ui.setPick(car.kind, T()[VEHICLE_NAME[car.kind]]);
+  else if (mode === 'fly') ui.setPick(flyer.kind, T()[AIR_NAME[flyer.kind]]);
+  else ui.setPick(null);
+}
 function padButtons() {
   if (!input.pad.on) return;
   if (menu.open) {
@@ -652,6 +686,9 @@ function frame(now: number) {
   look.time.value += dt;
   input.poll();
   cursor(input.pad);
+  profile.poll(input.pad);
+  hints.set(mode, mode === 'drive' ? (car.kind === 'police' ? 'police' : '') : mode === 'fly' && (flyer.kind === 'drone' || flyer.kind === 'heli') ? 'rotor' : '');
+  showPick();
   padButtons();
   // the sticks, triggers and buttons don't move the map or the vehicle behind the menu
   if (menu.open) input.mute();
@@ -685,8 +722,7 @@ function frame(now: number) {
     radius = 160;
     mini.x = focus.x; mini.z = focus.z; mini.heading = flyer.heading(); mini.arrow = true;
     mini.radius = { drone: 280, heli: 650, plane: 900, jet: 2200 }[flyer.kind];
-    flyHud.inset.top = vw <= 700 || vh <= 500 ? 44 : 92;
-    flyHud.inset.right = settings.minimap ? (minimap.canvas.clientWidth || 0) + 12 : 0;
+    measure(now);
   } else {
     if (!paused) { car.update(dt); rescue(); }
     vehicles.poll();
@@ -698,10 +734,10 @@ function frame(now: number) {
     mini.x = focus.x; mini.z = focus.z; mini.heading = car.heading; mini.radius = 230 + car.kmh * 1.1; mini.arrow = true;
   }
   vr.place(dt, mode);
-  minimap.update(mini);
   camera.updateMatrixWorld();
   // in the headset: what the head sees, not the page's camera
   const view = vr.on ? vr.eye : camera;
+  minimap.update(mini);
   tiles.setCull(!(vr.on && vr.rig.scale.x > 1.01));
   tiles.update(view, vr.on ? vr.viewH : vh);
   if (live.on) liveClock();
@@ -773,7 +809,7 @@ window.__three = {
   renderer, scene, camera, tiles, world, sky, car, walker, vehicles, flyer, flyHud, vr, relief, minimap, settings, setSetting,
   lod: { get loading() { return tiles.loading; }, get shown() { return tiles.shown; }, update: () => tiles.update(camera, vh, true) },
   render: draw,
-  setMode, goBar, frame, map, tutorial, menu, streetSpot, groundLoaded, look,
+  setMode, goBar, frame, map, tutorial, menu, streetSpot, groundLoaded, look, profile,
   jump: (k: string) => { const v = meta.views[k]; if (v) map.jump(v.pos, v.target); },
   weather, live,
   setHour: (h: number) => { manual(); hour = h; ui.setHour(h); },

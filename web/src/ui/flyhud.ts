@@ -58,8 +58,12 @@ export class FlyHud {
   private readonly cache = new Map<string, HTMLCanvasElement>();
   private readonly sm = { speed: 0, vs: 0, rpm: 0, torque: 0, turn: 0, slip: 0, alt: 0 };
   private last = 0;
-  // room the page takes at the top of the screen (the switches' row) and on the right (the minimap), for the OSD
-  inset = { top: 0, right: 0 };
+  // Room the page takes (main.ts measures it): at the top (the top row), top right (a touch screen's minimap), bottom
+  // left (the minimap elsewhere), under the panel (an upright phone's tab bar), and at both ends of the bottom row (the
+  // minimap, or a touch screen's stick and pedals): the panel stays in the middle and shrinks to fit between them
+  inset = { top: 0, right: 0, left: 0, bottom: 12, side: 0 };
+  scale = 1;        // the page's (the root's font size / 16): bigger dials on a TV
+  private dock = -1;
 
   constructor(private readonly flyer: Flyer, private readonly input: Input, private readonly toast: (text: string) => void) {
     for (const b of this.buttons) b.onclick = (e) => { this.pick(b.dataset.aircraft as AircraftKind); if (e.detail) b.blur(); };
@@ -105,7 +109,7 @@ export class FlyHud {
   show(on: boolean) {
     this.on = on;
     this.canvas.hidden = !on;
-    if (!on) this.g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (!on) { this.g.clearRect(0, 0, this.canvas.width, this.canvas.height); this.setDock(0); }
   }
 
   draw() {
@@ -122,7 +126,7 @@ export class FlyHud {
     const s = this.sm, ease = (k: keyof typeof s, v: number, tau: number) => { s[k] += (v - s[k]) * (1 - Math.exp(-dt / tau)); };
     ease('speed', t.speed, 0.15); ease('vs', t.vs, 0.7); ease('rpm', t.rpm, 0.25); ease('torque', t.torque, 0.3);
     ease('turn', t.turn, 0.35); ease('slip', t.slip, 0.25); ease('alt', t.alt, 0.12);
-    if (t.kind === 'drone') this.osd(g, w, h, t);
+    if (t.kind === 'drone') { this.setDock(0); this.osd(g, w, h, t); }
     else this.panel(g, w, h, t, dpr, now);
   }
 
@@ -139,7 +143,8 @@ export class FlyHud {
       g.lineWidth = Math.max(2, size / 5); g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(str, x, y);
       g.fillStyle = col; g.fillText(str, x, y);
     };
-    const cx = w / 2, cy = h / 2, m = 22 * s, top = Math.max(m, this.inset.top), mr = m + this.inset.right;
+    const cx = w / 2, cy = h / 2, m = 22 * s, top = Math.max(m, this.inset.top), mr = m + this.inset.right, ml = m + this.inset.left;
+    h -= Math.max(0, this.inset.bottom - 12);   // the bottom lines stand over an upright phone's tab bar
     // the artificial horizon and its ladder, round the middle
     g.save();
     g.translate(cx, cy);
@@ -173,7 +178,7 @@ export class FlyHud {
     const mm = Math.floor(t.time / 60), ss = Math.floor(t.time % 60);
     txt(`${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, w - mr, top + fs * 2.3, 'right');
     if (w - mr - cx > 150 * s) txt('ANGL', cx, top + fs, 'center');
-    txt(`THR ${String(Math.round(t.power * 100)).padStart(3, ' ')}`, m, h - m - fs * 1.9);
+    txt(`THR ${String(Math.round(t.power * 100)).padStart(3, ' ')}`, ml, h - m - fs * 1.9);
     txt(`${Math.round(t.speed * 3.6)}KM/H`, cx - 190 * s, cy, 'right');
     txt(`${Math.round(t.agl)}M`, cx + 190 * s, cy, 'left');
     txt(`${t.vs >= 0 ? '+' : ''}${t.vs.toFixed(1)}`, cx + 190 * s, cy + fs * 1.3, 'left', Math.round(fs * 0.8));
@@ -186,7 +191,7 @@ export class FlyHud {
     g.restore();
     txt(`${Math.round(t.home)}M`, cx, h - m - fs * 0.6, 'center');
     const dir = Math.round(((t.heading * 180) / Math.PI + 360) % 360);
-    txt(`${String(dir).padStart(3, '0')}°`, m, h - m - fs * 0.6);
+    txt(`${String(dir).padStart(3, '0')}°`, ml, h - m - fs * 0.6);
     if (t.crashed) txt(T().crashed, cx, cy - 60 * s, 'center', Math.round(fs * 1.6), '#ff5b4f');
     g.restore();
   }
@@ -197,7 +202,7 @@ export class FlyHud {
     const mode = settings.instruments;
     const pick = (n: number) => all.filter((k) => FIRST.filter((f) => all.includes(f)).indexOf(k) < n);
     let set: Inst[] = mode === 'off' ? [] : mode === 'basic' ? pick(3) : w < 560 ? pick(4) : w < 800 ? pick(5) : all;
-    // a landscape phone: no panel, bare dials in the bottom row, in the gap between the bar and Places, as many as fit
+    // a landscape phone: no panel, bare dials in the bottom row, between the stick and the pedals, as many as fit
     const slot = h < 500 ? this.slot(now, w, h) : null;
     this.lean = !!slot;
     let n = set.length, r: number, side: number, gap: number, y: number, mid = w / 2;
@@ -210,10 +215,12 @@ export class FlyHud {
       side = 2.06 * r; gap = 0.08 * r;
       y = slot.bottom - r * 1.03 - 1; mid = (slot.x0 + slot.x1) / 2;
     } else {
-      r = Math.max(24, Math.min(54, (w - 24) / ((Math.max(n, 4) + PW / 2) * 2.32)));
+      r = Math.max(24, Math.min(54 * this.scale, (w - 24 - 2 * this.inset.side) / ((Math.max(n, 4) + PW / 2) * 2.32)));
       side = 2.2 * r; gap = 0.1 * r;
-      y = h - r * 1.1 - (w < 700 ? 62 : 74);
+      y = h - r * 1.22 - this.inset.bottom;
     }
+    // what stands over the panel (the tiles chip, an upright phone's stick and pedals) knows its height: --dock
+    this.setDock(mode === 'off' ? 0 : slot ? r * 2.1 + 6 : n ? r * 2.44 + 6 : 0);
     const pw = PW * r, total = n * side + n * gap + pw, x0 = mid - total / 2 + pw + gap + side / 2;
     if (!slot && n) {
       // the panel behind them
@@ -308,15 +315,23 @@ export class FlyHud {
     g.fillStyle = '#f4f4f2'; g.fillRect(x - bw / 2 - 2, top + hgt * (1 - p) - 1, bw + 4, 2.4);
   }
 
-  // on a landscape phone, the free stretch of the bottom row: from the bar's right end to Places' left, and the row's
-  // bottom (measured twice a second: the bar's width follows the language and the date)
+  private setDock(px: number) {
+    px = Math.round(px);
+    if (px === this.dock) return;
+    this.dock = px;
+    if (px) document.documentElement.style.setProperty('--dock', `${px}px`);
+    else document.documentElement.style.removeProperty('--dock');
+  }
+
+  // on a landscape phone, the free stretch of the bottom row: from the stick's right to the pedals' left, and the row's
+  // bottom (measured twice a second)
   private lean = false;   // small dials: numbers and marks only, no names
   private gap: { t: number; x0: number; x1: number; bottom: number } | null = null;
   private slot(now: number, w: number, h: number) {
     if (!this.gap || now - this.gap.t > 0.5 || now < this.gap.t) {
-      const bar = document.getElementById('bar')?.getBoundingClientRect(), pl = document.getElementById('places')?.getBoundingClientRect();
-      const x0 = bar?.width ? bar.right + 8 : 8, x1 = pl?.width ? pl.left - 8 : w - 8;
-      this.gap = { t: now, x0, x1, bottom: bar?.width ? bar.bottom : pl?.width ? pl.bottom : h - 6 };
+      const st = document.querySelector('#touch .stick')?.getBoundingClientRect(), pd = document.querySelector('#touch .pedals')?.getBoundingClientRect();
+      const x0 = st?.width ? st.right + 10 : 8 + this.inset.side, x1 = pd?.width ? pd.left - 10 : w - 8 - this.inset.side;
+      this.gap = { t: now, x0, x1, bottom: st?.width ? st.bottom : pd?.width ? pd.bottom : h - 6 };
     }
     return this.gap.x1 - this.gap.x0 >= 3 * 22 * 2.14 + 18 ? this.gap : null;
   }
