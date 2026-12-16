@@ -487,7 +487,13 @@ Visitors on foot, in vehicles and in aircraft see each other; everybody connecte
 (`scripts/publish_multiplayer.sh`, `multiplayer.env`, `multiplayer/docker-compose.yml`: Bun's image running the one
 bundled file `build/multiplayer/server.js`), on its own host and subdomain; the viewer only has its address
 (`VITE_MULTIPLAYER_URL` from `MULTIPLAYER_URL` in web.env / the Actions variable; none: no multiplayer, `net` is null in
-main.ts). `multiplayer/README.md` is the description (hosting, proxy lines, how it works). Working knowledge:
+main.ts). Or as an image: `multiplayer/Dockerfile` (context: the repository's root, `Dockerfile.dockerignore` sends
+`server.ts` and `protocol.ts` only; the bundle is made on the build platform, so no emulation for arm64), built,
+smoke-tested and pushed to `ghcr.io/sidequestbar/voxelpest-multiplayer` by `.github/workflows/multiplayer.yml`, run
+on Coolify from `multiplayer/docker-compose.coolify.yml` (`SERVICE_FQDN_MULTIPLAYER_8787`, `ALLOWED_ORIGINS`
+required; optional redeploy webhook: variable `COOLIFY_WEBHOOK`, secret `COOLIFY_TOKEN`). Podman builds it too, but
+drops the HEALTHCHECK (OCI format). `multiplayer/README.md` is the description (hosting, proxy lines, Coolify, how it
+works). Working knowledge:
 
 - **Protocol** (`web/src/net/protocol.ts`, imported by the server too: `../web/src/net/protocol`, so it must stay free of
   DOM and three.js): binary, little-endian. STATE is 36 bytes up (kind, flags, aux, the sender's clock `t` in ms u32,

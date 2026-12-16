@@ -13,6 +13,8 @@ MULTIPLAYER_URL=ws://localhost:8787 ./bv web      # the viewer, connected to it:
 ./bv publish-multiplayer    # build, upload, restart (settings: ~/.config/voxelpest/multiplayer.env)
 ```
 
+Or as a Docker image, built and pushed by GitHub Actions, for Coolify or any Docker host: below, under As an image.
+
 ## Hosting it
 
 One [Bun](https://bun.sh) process, one file, no database, nothing on disk. It needs little: every visitor near others
@@ -50,6 +52,32 @@ costs a few kilobytes a second, and the CPU work is copying 36 bytes.
    for the least delay, a DNS-only record straight to the machine is better.
 4. Tell the viewer: `MULTIPLAYER_URL=wss://play.example.com` in `web.env` (or the repository's Actions variable of
    that name), then `./bv publish-web`. Without it the viewer has no multiplayer and connects nowhere.
+
+### As an image (Coolify, or any Docker host)
+
+`multiplayer/Dockerfile` makes a self-contained image: the bundled server in Bun's Alpine image, nothing mounted,
+no state, settings from the environment. `.github/workflows/multiplayer.yml` type-checks and tests the server,
+builds the image, starts it once to see `/status` answer, and pushes it for amd64 and arm64 to
+`ghcr.io/sidequestbar/voxelpest-multiplayer` (`latest` from master, `sha-<commit>`, and `1.2.3` / `1.2` on a version
+tag) whenever a push to master touches `multiplayer/` or `web/src/net/protocol.ts`, on a `v*` tag, or by hand.
+Pull requests are built and tested, not pushed. By hand: `docker build -f multiplayer/Dockerfile -t
+voxelpest-multiplayer .` from the repository's root (the context must hold the protocol; `Dockerfile.dockerignore`
+sends only the two files).
+
+On [Coolify](https://coolify.io):
+
+1. New resource > Docker Compose Empty, paste `docker-compose.coolify.yml` (or a Git-based Docker Compose resource
+   pointed at that file). The package on GHCR must be public (its settings on GitHub, once), or the server needs a
+   registry login.
+2. Give the `multiplayer` service its domain with the port, `https://play.example.com:8787` (DNS pointing at the
+   Coolify server); Coolify's proxy does the certificate and passes the WebSocket upgrade. No port is published on the
+   host.
+3. Fill in `ALLOWED_ORIGINS` (required); `TRUST_PROXY` is already true, `MAX_CLIENTS` and `MAX_PER_IP` keep their
+   defaults. Deploy.
+4. To redeploy on every new image: the resource's deploy webhook as the Actions variable `COOLIFY_WEBHOOK` and an
+   API token with the deploy permission as the secret `COOLIFY_TOKEN`; the workflow calls it after a push. Pin a
+   version instead with `IMAGE_TAG` (e.g. `sha-1a2b3c4`) in the resource's environment.
+5. The viewer: `MULTIPLAYER_URL=wss://play.example.com`, as in step 4 above.
 
 Without Docker: copy `build/multiplayer/server.js` anywhere and run `PORT=8787 ALLOWED_ORIGINS=https://… bun server.js`
 under whatever keeps processes alive (a systemd unit, say).

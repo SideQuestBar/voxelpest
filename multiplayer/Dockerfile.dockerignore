@@ -1,0 +1,5 @@
+# The build context is the repository's root (the server imports web/src/net/protocol.ts): send only what the image
+# needs, not the map (gigabytes) or node_modules. BuildKit reads this file for multiplayer/Dockerfile.
+*
+!multiplayer/server.ts
+!web/src/net/protocol.ts

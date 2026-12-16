@@ -1,0 +1,135 @@
+# The multiplayer server's image: type-checked and tested, then built from multiplayer/Dockerfile and pushed to
+# GitHub's registry as ghcr.io/<owner>/voxelpest-multiplayer (linux/amd64 and linux/arm64), on every push to master
+# that touches the server or the protocol it shares with the viewer, on a version tag (v1.2.3) or by hand.
+# Tags: latest (master), sha-<commit>, and 1.2.3 / 1.2 for a version tag. Pull requests are built and tested, not pushed.
+#
+# Optional: redeploy on Coolify once the image is pushed. COOLIFY_WEBHOOK, an Actions variable: the resource's deploy
+# webhook (its Webhooks tab, https://coolify.example.com/api/v1/deploy?uuid=...); COOLIFY_TOKEN, a secret: an API
+# token with the deploy permission (Keys & Tokens > API tokens).
+name: multiplayer
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+    paths:
+      - multiplayer/**
+      - web/src/net/protocol.ts
+      - .github/workflows/multiplayer.yml
+  pull_request:
+    paths:
+      - multiplayer/**
+      - web/src/net/protocol.ts
+      - .github/workflows/multiplayer.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multiplayer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/voxelpest-multiplayer
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+      - name: Type-check and test
+        working-directory: multiplayer
+        run: |
+          bun install --frozen-lockfile
+          bun run check
+          bun test
+
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+
+      # the registry wants the owner in lower case
+      - name: Image name
+        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short
+
+      # the context is the repository's root (the server imports web/src/net/protocol.ts); multiplayer/
+      # Dockerfile.dockerignore keeps it to the two files the image needs. First this machine's platform alone, loaded
+      # and tried; then both platforms, pushed (the bundle stage comes from the cache).
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: multiplayer/Dockerfile
+          load: true
+          tags: voxelpest-multiplayer:test
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        run: |
+          docker run -d --name mp -p 8787:8787 voxelpest-multiplayer:test
+          for i in $(seq 20); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' mp)" = healthy ] || curl -fsS http://127.0.0.1:8787/status; then
+              echo; docker rm -f mp >/dev/null; exit 0
+            fi
+            sleep 1
+          done
+          docker logs mp; exit 1
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: multiplayer/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Redeploy on Coolify
+        if: github.event_name != 'pull_request' && vars.COOLIFY_WEBHOOK != ''
+        env:
+          COOLIFY_WEBHOOK: ${{ vars.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          [ -n "$COOLIFY_TOKEN" ] || { echo "::error::the secret COOLIFY_TOKEN is not set"; exit 1; }
+          curl -fsS --retry 3 -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_WEBHOOK"
