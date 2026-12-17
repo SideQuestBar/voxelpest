@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Viewer: every vehicle and aircraft from the seat, with a cabin of its own: the dashboard with working dials, the
+  wheel, yoke or stick that moves, the bonnet or the propeller ahead. C, pressing a controller's right stick, or the button beside the vehicles
+  changes between the seat and the view from behind (the drone too).
+- Viewer: the map of the city over the whole screen, with the places' and streets' names: a click or tap on the minimap, M,
+  the D-pad up on a controller, or the menu. Drag, zoom, press a place and go there over the map, on foot, driving or
+  flying.
+- Viewer: the minimap and the big map are light by day and dark at night (Settings > Map colours keeps one of them).
+- VR: a menu in the room (Y on the left controller), worked by pointing: the places, the map, the date, the hour and
+  the weather, the modes, vehicles and aircraft, the settings.
+- VR: driving and flying from the seat by default, the view fixed to the cabin; pressing the right stick changes to
+  the view from behind, with the dials hanging low in front of you. Messages show in the headset too.
+
+### Changed
+
+- VR: the map is moved by hand. A grip held drags the city, both grips stretch and turn it; the trigger goes to the
+  place or the spot pointed at, A walks from there, B shows the whole city. Names stand over the places, and
+  moving somewhere else happens in the dark rather than with a jump.
+- Viewer: the aircraft fly anew. The nose always goes where the aircraft does, the stick part of the way over holds a
+  banked turn and all the way over rolls, and let go they keep their climb or level turn to the degree. The plane and
+  the fighter turn tighter and answer sooner (the fighter loops in 9 s rather than 19); the helicopter and the drone
+  bank round turns instead of sliding through them, and stop in about half the time. Keys: A or D twice and held rolls.
+- Viewer: a click on the minimap opens the big map (it flew there in map mode, and switched north up elsewhere: that is
+  in the settings).
+
 ## [1.3.0] - 2026-12-16
 
 ### Added

@@ -30,6 +30,14 @@ triggers do in this mode. On **touch** the minimap moves up under the clock, the
 the pedals'; on an upright phone the modes are a tab bar at the bottom, and the vehicle or aircraft is one chip that
 opens the list. Sizes follow the screen, so a 4K TV's page is as big to the eye as a laptop's.
 
+**The map of the city** (a click or a tap on the minimap, M, a controller's D-pad up, or the menu) covers the screen,
+north up, light by day and dark at night: drag and scroll or pinch; the places have dots, and close in the streets
+have their names. Press a place or a spot, pick how (map, walk, drive, fly) and go there; a double press goes at
+once. With a controller the left stick moves it under the cross, the triggers zoom, X picks how, A goes, B closes.
+
+**From the seat or from behind**: C, pressing a controller's right stick, or the wheel button beside the vehicles. Each
+vehicle and aircraft has a cabin with working dials; a drag or the right stick looks round.
+
 While the map loads, a small voxel Budapest (Buda Castle, the Chain Bridge, the Parliament) builds itself block by
 block as the tiles arrive. The first time the map opens, a short animated guide shows how to move round, for the
 device in hand (touch, mouse and keys, or a controller); the **?** button at the top right (or Help in the menu) shows it again. Tiles

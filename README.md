@@ -75,20 +75,24 @@ river or into anything is a crash, and you are put back in the air well above wh
 an aeroplane that rolls slowly into something only stops. Drag to swing the camera round the aircraft, the wheel to
 zoom; it swings back behind on its own (the drone stays first person).
 
-A round **minimap** with a compass (the N on its rim) shows where you are: it turns with your view, or keeps north up (a click
-on it outside map mode switches; in map mode a click flies there). The **☰ menu** has the places, the date, time and
+A round **minimap** with a compass (the N on its rim) shows where you are, light by day and dark at night: it turns with
+your view, or keeps north up (Settings). A click or a tap on it, M, or the D-pad up on a controller opens the **map of
+the city** over the whole screen: drag and zoom it, press a place or any spot, and go there. Driving and flying, C (or
+pressing the right stick, or the wheel button) changes between the seat and the view from behind. The **☰ menu** has the places, the date, time and
 weather, the vehicle or aircraft, help, and **Settings** (kept on the device): language, minimap, place names,
 speedometer, how many flight instruments, the pitch stick's direction, VR comfort. The page lays itself out for a mouse, a
 controller (bigger, for a TV, with the buttons' names on screen) or touch (on an upright phone the modes are a tab bar
 at the bottom); what doesn't fit lives in that menu.
 
 **VR**: with a headset (WebXR, e.g. the Quest's browser) a VR button appears at the top and in the menu. In map mode
-you stand over the city as a giant, the city round you at hip height: the left stick walks, the right stick turns and,
-pushed or pulled, shrinks you down to street level or grows you until the whole map fits. Walking, the left stick
-walks the way you look. Driving and flying you sit behind the vehicle with the horizon kept level; triggers are gas and
-brake (or up and down), the grips change vehicle. On the left hand, Y is the next mode and X puts you back on the road
-or in the air. Turning is in steps and the view narrows while the world turns or speeds up; both can be switched off
-in the settings. The left wrist carries the minimap and what the buttons do.
+you stand over the city as a giant and move it by hand: hold a grip to drag it, both to stretch and turn it. Point at a
+place's name or at the ground and pull the trigger to go there; A walks from the spot pointed at, B shows the whole
+city; the sticks move, turn and zoom. Walking, the left stick walks the way you look. Driving and flying you sit in
+the cabin; pressing the right stick changes to the view from behind, with a level horizon. Triggers are gas and brake (or
+up and down), the grips change vehicle, X puts you back on the road or in the air. **Y opens the menu**: the places, the
+map, the date, the hour and the weather, the modes and vehicles, the settings. Turning is in steps and the view narrows
+while the world turns or speeds up; both can be switched off. The left wrist carries the minimap, the clock and what the
+buttons do.
 
 Keys 1, 2, 3, 4 switch modes. Touch screens and controllers are supported; the **?** button shows the controls for the
 device in hand.
