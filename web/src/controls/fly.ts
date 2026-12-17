@@ -6,8 +6,7 @@
 // skips off the river, bounces along a wall it meets at a slant, brushes past a lamp post; what hits something square
 // is a crash, a moment's fireball, and then it is back in the air a little way before. At the map's edge the aeroplanes
 // are turned back towards the city.
-// What it leaves in the air is airfx.ts, what is counted as flown well stunts.ts, what it sounds like
-// engine/airsound.ts.
+// What it leaves in the air is airfx.ts, what it sounds like engine/airsound.ts.
 // A drag (the mouse, or a finger on free screen) or a controller's right stick swings the camera round the aircraft,
 // the wheel brings it closer or further; 1.5 s after the last of it, it eases back behind.
 // Keys: W/S and A/D pitch and roll (W pushes the nose down; the settings can turn that round), A or D twice rolls, X
@@ -25,8 +24,7 @@ import { cabin, type Cabin } from './cabins';
 import { ViewDrag } from './drag';
 import { Flight, KEY_ROLL, lookAhead, stallSpeed, type Sticks } from './flight';
 import { PUFF, Puffs, Ribbon, type Puff } from './airfx';
-import { Stunts } from './stunts';
-import { MAT, type Label } from '../meta';
+import { MAT } from '../meta';
 import { mats } from './kit';
 import { PAD, type Input } from './input';
 import { Frame, outside, Seat } from './seat';
@@ -95,10 +93,8 @@ export class Flyer {
   private knocked = -1;
   private dusty = 0;
   private reach = 1;              // how much of its distance the chase camera has (a wall behind takes some)
-  private readonly was = new THREE.Quaternion();
   private readonly puffs: Puffs;
   private readonly vapour: [Ribbon, Ribbon];
-  stunts: Stunts;
   private readonly camPos = new THREE.Vector3();
   private camSet = false;
   private active = false;
@@ -126,8 +122,7 @@ export class Flyer {
   onKind: ((k: AircraftKind) => void) | null = null;
 
   constructor(private readonly scene: THREE.Scene, private readonly camera: THREE.PerspectiveCamera, private readonly world: World,
-    private readonly input: Input, dom: HTMLElement, private readonly sound: AirSound, bridges: Label[]) {
-    this.stunts = new Stunts(world, bridges);
+    private readonly input: Input, dom: HTMLElement, private readonly sound: AirSound) {
     this.puffs = new Puffs(scene, isTouch() ? 110 : 260);
     this.vapour = [new Ribbon(scene, 0xffffff, 0.3), new Ribbon(scene, 0xffffff, 0.3)];
     this.drag = new ViewDrag(dom, () => this.active && !this.fpv && !this.inside, (dx, dy) => this.swing(dx, dy, 1));
@@ -191,8 +186,6 @@ export class Flyer {
     if (!keepHeight) { this.home.copy(this.pos); this.flown = 0; }
     this.safe = [{ p: this.pos.clone(), yaw: heading }];
     this.kept = this.t;
-    this.was.copy(this.q);
-    this.stunts.reset();
     for (const v of this.vapour) v.clear();
     // a new start: the camera straight behind and level, whatever the last aircraft was doing
     this.camSet = false;
@@ -314,7 +307,7 @@ export class Flyer {
       this.safe.push({ p: this.pos.clone(), yaw: this.heading() });
       if (this.safe.length > 7) this.safe.shift();
     }
-    this.watch(dt, f, r);
+    this.stir(dt);
     // the ball: how far the nose is off the way it goes
     const V = this.vel.length(), b = V > 8 ? clamp(-2.2 * Math.atan2(this.vel.dot(r), Math.max(this.vel.dot(f), 1)), -1, 1) : 0;
     this.ball += (b - this.ball) * (1 - Math.exp(-dt * 4));
@@ -464,19 +457,12 @@ export class Flyer {
       this.puffs.add(x, y, z, R() * 46 * k, (4 + Math.random() * 20) * k, R() * 46 * k, PUFF.spark);
     }
     this.vel.set(0, 0, 0);
-    this.stunts.crash();
   }
 
-  // what it does, told to whoever counts the stunts; and the spray and the dust under it
-  private watch(dt: number, f: THREE.Vector3, r: THREE.Vector3) {
+  // a skip and a bounce shown, and the spray and the dust under it
+  private stir(dt: number) {
     if (dt <= 0) return;
     const fl = this.flight, sf = this.surface(), agl = this.pos.y - Math.max(sf.top, 0), V = this.vel.length(), k = this.kind;
-    // how it turned in this frame: about its nose, and about the level axis to its right
-    const dq = this.q.clone().multiply(this.was.invert()), sign = dq.w < 0 ? -1 : 1;
-    this.was.copy(this.q);
-    const om = new THREE.Vector3(dq.x, dq.y, dq.z).multiplyScalar((2 * sign) / dt);
-    this.stunts.update(dt, { kind: k, pos: this.pos, speed: V, heading: this.heading(), agl, water: sf.water, ground: fl.onGround,
-      roll: om.dot(f), loop: om.x * r.x + om.z * r.z, trick: fl.done, busy: !!fl.trick, skip: fl.skipped && V > 12, sink: fl.landed });
     const R = () => Math.random() - 0.5;
     if (fl.bumped) {
       if (fl.skipped) {

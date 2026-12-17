@@ -1,13 +1,13 @@
 // What flying sounds like, made on the spot with the Web Audio API (no recordings to fetch): the wind that rises with
-// the speed, each aircraft's engine, the afterburner, the stall horn, and short sounds for a scrape, a splash, a crash,
-// something flashing past and a stunt. From the seat it is all a little muffled. Nothing is created until somebody
+// the speed, each aircraft's engine, the afterburner, the stall horn, and short sounds for a scrape, a splash, a crash
+// and a trick. From the seat it is all a little muffled. Nothing is created until somebody
 // flies with the sound on, after a press of something (browsers allow no sound before), and it is silent while the game
 // waits or the page is hidden. Settings > Flying: sound, or N.
 import type { AircraftKind } from '../controls/aircraft';
 import { clamp } from '../util';
 
 export interface Heard { kind: AircraftKind; speed: number; vmax: number; power: number; burner: number; stall: number; load: number; inside: boolean }
-export type Hit = 'bump' | 'splash' | 'boom' | 'whoosh' | 'trick' | 'stunt';
+export type Hit = 'bump' | 'splash' | 'boom' | 'trick';
 
 interface Engine { out: GainNode; set(h: Heard, t: number): void; stop(): void }
 
@@ -139,17 +139,9 @@ export class AirSound {
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(loud, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
       s.connect(f).connect(g); s.start(t, Math.random(), len + 0.05); s.onended = () => g.disconnect();
     };
-    const note = (f: number, at: number, len: number, loud: number) => {
-      const o = c.createOscillator(), e = this.gain(0);
-      o.type = 'triangle'; o.frequency.value = f;
-      e.gain.setValueAtTime(0.0001, t + at); e.gain.linearRampToValueAtTime(loud, t + at + 0.01); e.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-      o.connect(e).connect(this.muffle); o.start(t + at); o.stop(t + at + len + 0.02); o.onended = () => e.disconnect();
-    };
     if (what === 'bump') burst('lowpass', 900, 120, 0.28, 0.9 * k);
     else if (what === 'splash') burst('bandpass', 2400, 700, 0.5, 0.7 * k);
     else if (what === 'boom') burst('lowpass', 1400, 45, 1.5, 2.4 * k);
-    else if (what === 'whoosh') burst('bandpass', 1700, 320, 0.45, 0.55 * k, 0.11);
-    else if (what === 'trick') burst('bandpass', 500, 1500, 0.4, 0.4 * k, 0.16);
-    else { g.disconnect(); note(660 * 2 ** (Math.min(k, 8) / 6), 0, 0.14, 0.07); note(990 * 2 ** (Math.min(k, 8) / 6), 0.07, 0.22, 0.07); }
+    else burst('bandpass', 500, 1500, 0.4, 0.4 * k, 0.16);
   }
 }

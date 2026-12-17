@@ -605,8 +605,8 @@ body[data-mode="drive"] #vehicles, body[data-mode="fly"] #aircraft { display: fl
   color: #fff; font-size: .6875rem; opacity: .88; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 4px rgba(0, 0, 0, .4); }
 @media (hover: hover) { #credits:hover { opacity: 1; text-decoration: underline; } }
 :root[data-input="pad"] #credits, :root[data-input="touch"] #credits { display: none; }
-/* flying: over the instruments' corner */
-body[data-mode="fly"] #credits { bottom: calc(.5rem + var(--dock, 0px) + var(--sab)); }
+/* flying: still in its corner, on two lines where the instruments leave it no more room than the minimap's width */
+@media (max-width: 1599px) { body[data-mode="fly"] #credits { max-width: var(--mmw); text-align: right; line-height: 1.3; } }
 body[data-mode="fly"] #padhints { bottom: calc(var(--gx) + var(--dock, 0px) + var(--sab)); }
 
 #hud { right: calc(var(--gx) + .25rem + var(--sar)); bottom: calc(2rem + var(--sab)); }
@@ -776,16 +776,3 @@ body.bigmap-open #labels, body.bigmap-open #addr-pin, body.bigmap-open #me-pin, 
 body:not([data-mode="fly"]) #sound-btn { display: none; }
 #sound-btn .mute, #sound-btn[aria-pressed="false"] .waves { display: none; }
 #sound-btn[aria-pressed="false"] .mute { display: inline; }
-
-/* what was flown well (ui/stunts.ts), over the upper middle of the picture */
-#stunt { position: fixed; z-index: 3; left: 50%; top: 22%; transform: translate(-50%, .75rem) scale(.9); display: flex; align-items: baseline; gap: .625rem; white-space: nowrap;
-  max-width: calc(100vw - 2rem); color: #fff; font-size: 1.5rem; text-shadow: 0 2px 8px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .6); opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; }
-#stunt b { font-weight: 800; letter-spacing: -.01em; }
-#stunt span { font-weight: 700; color: #ffc948; font-variant-numeric: tabular-nums; }
-#stunt small { font-size: .875rem; font-weight: 600; opacity: .85; }
-#stunt.on { opacity: 1; transform: translate(-50%, 0) scale(1); transition: opacity .08s, transform .22s cubic-bezier(.2, 1.7, .4, 1); }
-#stunt.lost span, #stunt.lost b { color: #ff9a8a; }
-#stunt.record { font-size: 1.875rem; }
-body.noui #stunt, body:not([data-mode="fly"]) #stunt { display: none; }
-@media (max-width: 700px), (max-height: 500px) { #stunt { font-size: 1.1875rem; } #stunt.record { font-size: 1.375rem; } }
-@media (prefers-reduced-motion: reduce) { #stunt, #stunt.on { transition: opacity .1s; transform: translate(-50%, 0); } }

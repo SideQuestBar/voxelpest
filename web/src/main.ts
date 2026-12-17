@@ -54,7 +54,6 @@ import { Feed } from './engine/feed';
 import { BigMap } from './ui/bigmap';
 import { Dash } from './ui/dash';
 import { MapSheet, type Spot } from './ui/mapsheet';
-import { StuntShow } from './ui/stunts';
 import { Ui, type Mode } from './ui/ui';
 import { NAME as VEHICLE_NAME, VehiclePicker } from './ui/vehicles';
 import { $, clamp, isTouch } from './util';
@@ -144,11 +143,8 @@ map.floor = groundAt;
 map.bounds = [-400, -400, meta.W * meta.vox + 400, meta.D * meta.vox + 400];
 const walker = new Walker(camera, world, input, renderer.domElement);
 const car = new Car(scene, camera, world, input, renderer.domElement, weather.levels);
-// flying: its sounds, and the bridges to fly under by name (the Chain Bridge is a view, not one of OSM's labels)
-const sound = new AirSound();
-const bridges = meta.labels.filter((l) => l.kind === 'bridge');
-if (meta.views.chainbridge) { const { label, label_hu, target } = meta.views.chainbridge; bridges.push({ name: label_hu ?? label, en: label, kind: 'bridge', x: target[0], y: target[2], z: 0, g: 0, far: 0, area: 0 }); }
-const flyer = new Flyer(scene, camera, world, input, renderer.domElement, sound, bridges);
+const sound = new AirSound();   // what flying sounds like
+const flyer = new Flyer(scene, camera, world, input, renderer.domElement, sound);
 flyer.north = meta.theta_deg * Math.PI / 180;
 flyer.bounds = [-400, -400, meta.W * meta.vox + 400, meta.D * meta.vox + 400];
 flyer.farGround = (x, z) => relief.groundAt(x, z);
@@ -266,7 +262,6 @@ const settingRows: MenuRow[] = [
   { label: () => T().setInstruments, value: () => T().instr[settings.instruments],
     step: (d) => setSetting('instruments', INSTR[(INSTR.indexOf(settings.instruments) + d + INSTR.length) % INSTR.length]) },
   flip('assist', () => T().setAssist),
-  flip('stunts', () => T().setStunts),
   flip('sound', () => T().setSound),
   flip('invert', () => T().setInvert),
   flip('seat', () => T().setSeat, () => !vr.on),
@@ -394,7 +389,6 @@ const vr = new VR(renderer, scene, input, {
   },
 });
 ui.said = (text, secs) => { if (vr.on) vr.say(text, secs); };
-const show = new StuntShow(flyer.stunts, sound, (text) => { if (vr.on) vr.say(text, 1.6); });
 // the sound's button, beside the aircraft
 const soundBtn = $<HTMLButtonElement>('#sound-btn');
 soundBtn.onclick = (e) => { setSetting('sound', !settings.sound); if (e.detail) soundBtn.blur(); };
@@ -757,7 +751,8 @@ function measure(now: number) {
   i.left = low ? low.right : 0;
   i.bottom = tall ? vh - tabs.top + 8 : 12;
   i.side = 0;
-  if (!tall) for (const r of [low, rect('#touch .stick'), rect('#touch .pedals')]) if (r) i.side = Math.max(i.side, (r.left < vw / 2 ? r.right : vw - r.left) + 10);
+  // (the data's credit has the bottom right corner)
+  if (!tall) for (const r of [low, rect('#credits'), rect('#touch .stick'), rect('#touch .pedals')]) if (r) i.side = Math.max(i.side, (r.left < vw / 2 ? r.right : vw - r.left) + 10);
   flyHud.scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 }
 // the chip that names what is driven or flown, where the row of them doesn't fit
@@ -897,7 +892,6 @@ function frame(now: number) {
   }
   if (input.pad.on) sound.touch();
   sound.update(mode === 'fly' && !paused && settings.sound ? flyer.heard() : null);
-  if (mode !== 'fly') show.hide();
   vr.place(dt, mode);
   camera.updateMatrixWorld();
   // in the headset: what the head sees, not the page's camera

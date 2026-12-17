@@ -111,11 +111,10 @@ export class Flight {
   guard: Guard = { over: null, below: null };
   trick: Act | null = null;
   // what happened in the last step, for the owner to show: a trick finished, how hard it bounced (0..1), the river
-  // skipped off, the sink of a touchdown, m/s
+  // skipped off
   done: Trick | null = null;
   bumped = 0;
   skipped = false;
-  landed = 0;
   crashed = false;         // it came down too hard, or in the river: the owner's to deal with
   braking = 0;             // the aeroplanes' airbrakes or wheel brakes, 0..1
   flap = 0;
@@ -156,7 +155,7 @@ export class Flight {
     }
   }
 
-  private clean() { this.done = null; this.bumped = 0; this.skipped = false; this.landed = 0; }
+  private clean() { this.done = null; this.bumped = 0; this.skipped = false; }
 
   // a trick, if it can be flown now: in the air, with some speed, one at a time
   perform(kind: Trick, dir: number, w?: Wing, side = false) {
@@ -349,7 +348,6 @@ export class Flight {
         this.bumped = Math.max(this.bumped, clamp(sink / w.sink, 0.15, 1));
         return;
       }
-      if (!this.onGround) this.landed = Math.max(sink, 0.01);
       this.pos.y = gy;
       this.vel.y = Math.max(this.vel.y, 0);
       this.onGround = true;
@@ -432,7 +430,6 @@ export class Flight {
         this.lie(act);
         return;
       }
-      if (!this.onGround) this.landed = Math.max(sink, 0.01);
       this.vel.y = Math.max(this.vel.y, 0);
       this.tilt.p *= Math.exp(-dt * 12); this.tilt.r *= Math.exp(-dt * 12);
       this.onGround = true;
