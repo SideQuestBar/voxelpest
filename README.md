@@ -57,23 +57,24 @@ The prebuilt tiles come as 19 MB parts (`web/public/voxelpest-data.tar.gz.part-*
 | **Map** | drag to turn, right-drag to move, scroll to zoom; W A S D fly. Click a name to fly there |
 | **Walk** | click to look with the mouse; W A S D walk, Shift runs, Space jumps |
 | **Drive** | W / S gas and brake, A / D steer, Shift boost, Space handbrake (in a turn at speed it starts a drift: keep the throttle on to hold it, steer the other way or lift off to catch it), V changes vehicle (taxi, Trabant, police car, supercar, bicycle, bus), R back on the road |
-| **Fly** | V picks the aircraft: an FPV drone, a small plane, a helicopter or a fighter jet. W / S pitch, A / D roll, Q / E yaw, Space / Shift up and down, T back in the air |
+| **Fly** | V picks the aircraft: an FPV drone, a small plane, a helicopter or a fighter jet. W / S pitch, A / D turn (twice: a roll), X with a direction: a trick, Q / E yaw, Space / Shift faster and slower (or up and down), T back in the air, N the sound |
 
-Each aircraft flies on forces (lift, drag, thrust, gravity), with the help an arcade game gives. The plane and the
-fighter: A / D bank them (let go and the wings level), W / S lower and raise the nose, which stays where you leave it;
-banked, they turn and keep their nose up through the turn. Space / Shift move the throttle. To slow down, shut it:
-the drag rises, the flaps come out, and holding Shift further opens the airbrakes (on the ground, the wheel brakes).
-Pulled too hard they stall, and let go of in a dive they come back to level by themselves. The fighter does 500 km/h
-dry and 680 with the afterburner, the last tenth of its throttle. The helicopter and the drone tilt with the stick and
-level when you let go; they hold their height by themselves, Space / Shift climb and sink while held (gently near the
-ground), and they slow down when you let go. The drone is seen through its analogue video feed, grainy and now and
-then glitching slightly; the plane, the fighter and the helicopter have panels of round instruments, with the throttle
-or rotor power on a bar beside them on every screen size.
+The aircraft are made to be flown low and hard. The plane and the fighter hold their cruise by themselves: Space speeds
+them up (all the way is the boost: the fighter does 670 km/h), Shift slows them and then brakes, and S with Shift is the
+tightest turn there is. A / D bank into a turn that stays level, W / S dive and climb, and let go they keep the climb
+or the level they had. The helicopter and the drone go where the stick is pushed, bank round turns when they fly fast,
+and stop and hover when you let go; Space / Shift climb and sink.
 
-All four can land on anything flat and dry, kerbs and steps included: throttle shut, nose a little up; too hard, on the
-river or into anything is a crash, and you are put back in the air well above where you last flew clear. On the ground
-an aeroplane that rolls slowly into something only stops. Drag to swing the camera round the aircraft, the wheel to
-zoom; it swings back behind on its own (the drone stays first person).
+**Tricks**: A or D twice is a roll; X with a direction held is a roll, a loop, the fighter's cobra, the drone's flips or
+the helicopter's pirouette. Fly low over the roofs or the river, between houses or under the bridges: each is counted,
+and different ones in a row make a run that a crash loses.
+
+They lift themselves over what is ahead, or duck under a bridge (Settings can turn that off), skip off the river and
+scrape along a wall met at a slant. Only hitting something hard or square on is a crash, and a second later you are back
+in the air a little way before it. To land, hold Shift all the way down onto anything flat and dry. Held back with
+no speed left, the plane and the fighter stall until you let go. Flying has sound (N switches it, or the button beside the
+aircraft). The drone is seen through its analogue video feed, the others have panels of round instruments with the
+power on a bar beside them. Drag to swing the camera round the aircraft, the wheel to zoom.
 
 A round **minimap** with a compass (the N on its rim) shows where you are, light by day and dark at night: it turns with
 your view, or keeps north up (Settings). A click or a tap on it, M, or the D-pad up on a controller opens the **map of

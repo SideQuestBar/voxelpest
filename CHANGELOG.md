@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the D-pad up on a controller, or the menu. Drag, zoom, press a place and go there over the map, on foot, driving or
   flying.
 - Viewer: the minimap and the big map are light by day and dark at night (Settings > Map colours keeps one of them).
+- Viewer: tricks in the air: a roll, a loop, the fighter's cobra, the drone's flips, the helicopter's pirouette (X with
+  a direction, A with the stick on a controller, or A / D twice for a roll).
+- Viewer: stunts are named and counted: low passes, gaps between houses, bridges flown under, rolls and loops;
+  different ones in a row make a run, a crash loses it, and the best is kept (Settings > Flying: stunts).
+- Viewer: flying has sound, made in the browser: engines, wind, afterburner, stall horn, knocks and splashes (N, the
+  button beside the aircraft, or the settings switch it off).
+- Viewer: vapour off the wing tips in hard turns, spray over the river, dust under the helicopter, sparks and fire.
 - VR: a menu in the room (Y on the left controller), worked by pointing: the places, the map, the date, the hour and
   the weather, the modes, vehicles and aircraft, the settings.
 - VR: driving and flying from the seat by default, the view fixed to the cabin; pressing the right stick changes to
@@ -29,7 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer: the aircraft fly anew. The nose always goes where the aircraft does, the stick part of the way over holds a
   banked turn and all the way over rolls, and let go they keep their climb or level turn to the degree. The plane and
   the fighter turn tighter and answer sooner (the fighter loops in 9 s rather than 19); the helicopter and the drone
-  bank round turns instead of sliding through them, and stop in about half the time. Keys: A or D twice and held rolls.
+  bank round turns instead of sliding through them, and stop in about half the time.
+- Viewer: the throttle springs back: let go, an aeroplane holds its cruise; held, it speeds up to the boost or slows to the
+  brakes, and pulling with the brakes out is the tightest turn.
+- Viewer: flying low is forgiving: the aircraft lift themselves over roofs and duck under bridges (Settings > Flying:
+  lifts over what is ahead), skip off the river, bounce off roofs and scrape along walls; a crash puts you back a little
+  way before it rather than high above.
 - Viewer: a click on the minimap opens the big map (it flew there in map mode, and switched north up elsewhere: that is
   in the settings).
 
