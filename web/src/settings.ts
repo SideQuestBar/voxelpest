@@ -14,6 +14,9 @@ export interface Settings {
   names: boolean;            // place names over the map
   speed: boolean;            // the speedometer when driving
   instruments: Instruments;  // flying: the whole panel, the essential dials, or none
+  assist: boolean;           // flying: it lifts itself over what is ahead
+  sound: boolean;            // flying: the engine, the wind and the rest (engine/airsound.ts)
+  stunts: boolean;           // flying: what was flown well is named and counted
   invert: boolean;           // flying: stick forward raises the nose
   seat: boolean;             // driving and flying seen from the seat, on a screen
   droneCam: boolean;         // the drone from its own camera, on a screen
@@ -24,7 +27,7 @@ export interface Settings {
 }
 
 const KEY = 'voxelpest-settings';
-const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, others: true };
+const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', assist: true, sound: true, stunts: true, invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, others: true };
 
 function load(): Settings {
   const out = { ...DEFAULTS };

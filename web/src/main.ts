@@ -49,10 +49,12 @@ import { VR } from './vr';
 import { Multiplayer, multiplayerUrl, type Me } from './net/multiplayer';
 import { Players } from './ui/players';
 import { AUX } from './net/protocol';
+import { AirSound } from './engine/airsound';
 import { Feed } from './engine/feed';
 import { BigMap } from './ui/bigmap';
 import { Dash } from './ui/dash';
 import { MapSheet, type Spot } from './ui/mapsheet';
+import { StuntShow } from './ui/stunts';
 import { Ui, type Mode } from './ui/ui';
 import { NAME as VEHICLE_NAME, VehiclePicker } from './ui/vehicles';
 import { $, clamp, isTouch } from './util';
@@ -142,7 +144,11 @@ map.floor = groundAt;
 map.bounds = [-400, -400, meta.W * meta.vox + 400, meta.D * meta.vox + 400];
 const walker = new Walker(camera, world, input, renderer.domElement);
 const car = new Car(scene, camera, world, input, renderer.domElement, weather.levels);
-const flyer = new Flyer(scene, camera, world, input, renderer.domElement);
+// flying: its sounds, and the bridges to fly under by name (the Chain Bridge is a view, not one of OSM's labels)
+const sound = new AirSound();
+const bridges = meta.labels.filter((l) => l.kind === 'bridge');
+if (meta.views.chainbridge) { const { label, label_hu, target } = meta.views.chainbridge; bridges.push({ name: label_hu ?? label, en: label, kind: 'bridge', x: target[0], y: target[2], z: 0, g: 0, far: 0, area: 0 }); }
+const flyer = new Flyer(scene, camera, world, input, renderer.domElement, sound, bridges);
 flyer.north = meta.theta_deg * Math.PI / 180;
 flyer.bounds = [-400, -400, meta.W * meta.vox + 400, meta.D * meta.vox + 400];
 flyer.farGround = (x, z) => relief.groundAt(x, z);
@@ -259,6 +265,9 @@ const settingRows: MenuRow[] = [
   flip('speed', () => T().setSpeed),
   { label: () => T().setInstruments, value: () => T().instr[settings.instruments],
     step: (d) => setSetting('instruments', INSTR[(INSTR.indexOf(settings.instruments) + d + INSTR.length) % INSTR.length]) },
+  flip('assist', () => T().setAssist),
+  flip('stunts', () => T().setStunts),
+  flip('sound', () => T().setSound),
   flip('invert', () => T().setInvert),
   flip('seat', () => T().setSeat, () => !vr.on),
   flip('droneCam', () => T().setDroneCam, () => !vr.on),
@@ -385,6 +394,14 @@ const vr = new VR(renderer, scene, input, {
   },
 });
 ui.said = (text, secs) => { if (vr.on) vr.say(text, secs); };
+const show = new StuntShow(flyer.stunts, sound, (text) => { if (vr.on) vr.say(text, 1.6); });
+// the sound's button, beside the aircraft
+const soundBtn = $<HTMLButtonElement>('#sound-btn');
+soundBtn.onclick = (e) => { setSetting('sound', !settings.sound); if (e.detail) soundBtn.blur(); };
+const soundText = () => { soundBtn.setAttribute('aria-pressed', String(settings.sound)); soundBtn.title = T().soundBtn; soundBtn.setAttribute('aria-label', T().soundBtn); };
+onSetting(soundText);
+onLang(soundText);
+soundText();
 const vrBtn = $<HTMLButtonElement>('#vr-btn');
 let errWas = 0;
 vr.onChange = (on) => {
@@ -790,6 +807,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit4') void setMode('fly');
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu.open) return;
   if (e.code === 'KeyM') bigmap.toggle();
+  if (e.code === 'KeyN' && mode === 'fly') { setSetting('sound', !settings.sound); ui.toast(settings.sound ? T().soundOn : T().soundOff); }
   if (e.code === 'KeyC' && (mode === 'drive' || mode === 'fly')) setSeat(!settings[seatKey()]);
 });
 function fit() {
@@ -859,7 +877,9 @@ function frame(now: number) {
     if (!paused) flyer.update(dt);
     flyHud.poll();
     flyer.show(true, sky.night);
-    tiles.setFocus(flyer.pos.x, flyer.pos.z, 140);
+    // low down the finest tiles reach as far ahead as it looks (the faster, the further)
+    const v = flyer.vel, ahead = flyer.pos.y < 260 ? 0.9 : 0;
+    tiles.setFocus(flyer.pos.x + v.x * ahead, flyer.pos.z + v.z * ahead, 140 + Math.hypot(v.x, v.z) * ahead);
     focus = flyer.pos;
     radius = 160;
     mini.x = focus.x; mini.z = focus.z; mini.heading = flyer.heading(); mini.arrow = true;
@@ -875,6 +895,9 @@ function frame(now: number) {
     radius = 130;
     mini.x = focus.x; mini.z = focus.z; mini.heading = car.heading; mini.radius = 230 + car.kmh * 1.1; mini.arrow = true;
   }
+  if (input.pad.on) sound.touch();
+  sound.update(mode === 'fly' && !paused && settings.sound ? flyer.heard() : null);
+  if (mode !== 'fly') show.hide();
   vr.place(dt, mode);
   camera.updateMatrixWorld();
   // in the headset: what the head sees, not the page's camera

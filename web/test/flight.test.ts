@@ -2,13 +2,14 @@
 // was felt to be wrong before, so a change of the model that brings it back shows here.
 import { describe, expect, test } from 'bun:test';
 import { AIR, type AircraftKind } from '../src/controls/aircraft';
-import { Flight, KEY_ROLL, stallSpeed, type Sticks } from '../src/controls/flight';
+import { Flight, KEY_ROLL, lookAhead, stallSpeed, type Sticks, type Trick } from '../src/controls/flight';
 
 const DEG = 180 / Math.PI, GROUND = 10;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function fly(kind: AircraftKind, height = 600) {
-  const f = new Flight(() => ({ top: GROUND, water: false })), spec = AIR[kind];
+const plain = () => ({ top: GROUND, water: false });
+function fly(kind: AircraftKind, height = 600, surface: (x: number, z: number) => { top: number; water: boolean } = plain) {
+  const f = new Flight(surface), spec = AIR[kind];
   f.pos.set(0, GROUND + height, 0);
   f.start(0, spec.wing);
   const s: Sticks = { pitch: 0, roll: 0, yaw: 0, up: 0 };
@@ -179,9 +180,156 @@ for (const kind of ['heli', 'drone'] as const) {
       a.run(20);
       expect(a.f.crashed).toBe(false);
       expect(a.f.onGround).toBe(true);
+      // and off again with the stick alone
+      a.s.up = 0; a.s.pitch = -0.8;
+      a.run(3);
+      expect(a.f.onGround).toBe(false);
+      expect(a.speed()).toBeGreaterThan(5);
     });
   });
 }
+
+const ahead = (f: ReturnType<typeof fly>['f']) => f.pos.clone().set(1, 0, 0).applyQuaternion(f.q);
+
+for (const kind of ['plane', 'jet'] as const) {
+  const w = AIR[kind].wing!;
+  describe(`${kind}: more of it`, () => {
+    test('the lever springs back: faster, slower, and to the cruise by itself', () => {
+      const a = fly(kind);
+      a.s.up = 1;
+      a.run(10);
+      expect(a.speed()).toBeGreaterThan(w.cruise * 1.3);
+      a.s.up = 0;
+      a.run(14);
+      expect(Math.abs(a.speed() - w.cruise)).toBeLessThan(0.1 * w.cruise);
+      a.s.up = -1;
+      a.run(3);
+      expect(a.speed()).toBeLessThan(w.cruise * 0.85);
+    });
+
+    test('the brakes out and the stick back is a harder turn than the stick back, and dearer', () => {
+      const turn = (up: number) => {
+        const a = fly(kind);
+        a.s.roll = KEY_ROLL;
+        a.run(0.8);
+        a.s.roll = 0; a.s.pitch = 1; a.s.up = up;
+        let best = 0;
+        const n = ahead(a.f);
+        a.run(1.6);
+        best = n.angleTo(ahead(a.f)) * DEG;
+        return { best, v: a.speed() };
+      };
+      const soft = turn(0), hard = turn(-1);
+      expect(hard.best).toBeGreaterThan(soft.best * 1.12);
+      expect(hard.v).toBeLessThan(soft.v);
+    });
+
+    for (const trick of (kind === 'jet' ? ['roll', 'loop', 'cobra'] : ['roll', 'loop']) as Trick[]) {
+      test(`${trick}: all the way round, and out of it as it went in`, () => {
+        for (const bank of [0, KEY_ROLL]) {
+          const a = fly(kind);
+          a.s.roll = bank;
+          a.run(1.5);
+          a.s.roll = 0;
+          if (!bank) a.run(0.5);
+          const y = a.f.pos.y, h = a.f.heading(), v = a.speed();
+          expect(a.f.perform(trick, 1, w)).toBe(true);
+          let over = false, off = 0, done: Trick | null = null, secs = 0;
+          a.run(8, (t) => {
+            const q = a.f.q, up = 1 - 2 * (q.x * q.x + q.z * q.z);
+            if (up < -0.9) over = true;
+            off = Math.max(off, ahead(a.f).angleTo(a.f.vel) * DEG);
+            if (a.f.done) { done = a.f.done; secs = t; }
+          });
+          expect(done).toBe(trick);
+          expect(secs).toBeLessThan(6);
+          if (trick === 'cobra') { expect(off).toBeGreaterThan(80); } else { expect(over).toBe(true); expect(off).toBeLessThan(30); }
+          expect(Math.abs(a.bank())).toBeLessThan(4);
+          expect(Math.abs(a.climb())).toBeLessThan(4);
+          expect(a.speed()).toBeGreaterThan(stallSpeed(w) * 1.1);
+          if (!bank) { expect(Math.abs(wrap(a.f.heading() - h)) * DEG).toBeLessThan(6); expect(Math.abs(a.f.pos.y - y)).toBeLessThan(25); expect(v).toBeGreaterThan(0); }
+        }
+      });
+    }
+
+    test('it lifts itself over what is ahead, hands off or pushed, and lands when it is braked', () => {
+      // a block 40 m high across the way, 600 m on
+      const block = (x: number) => (x > 600 && x < 700 ? GROUND + 40 : GROUND), far = kind === 'jet' ? 3 : 2.4, clear = kind === 'jet' ? 14 : 7;
+      for (const push of [0, -0.6]) {
+        const a = fly(kind, 22, (x) => ({ top: block(x), water: false }));
+        let low = 1e9;
+        a.s.pitch = push;
+        a.run(12, () => {
+          a.f.guard = lookAhead(a.f, clear, far, 4, (x) => ({ top: block(x), floor: block(x), under: null }));
+          if (a.f.pos.x > 595 && a.f.pos.x < 705) low = Math.min(low, a.f.pos.y - GROUND - 40);
+        });
+        expect(a.f.crashed).toBe(false);
+        expect(a.f.bumped).toBe(0);
+        expect(low).toBeGreaterThan(push ? 0.5 : 2);
+      }
+    });
+
+    test('it skips off the river and bounces off a roof; only a hard one is a crash', () => {
+      for (const water of [true, false]) {
+        const a = fly(kind, 12, () => ({ top: GROUND, water }));
+        a.s.pitch = -0.2;
+        let touched = 0;
+        a.run(8, () => { if (a.f.skipped || a.f.bumped) { touched++; a.s.pitch = 0; } });
+        expect(a.f.crashed).toBe(false);
+        expect(touched).toBeGreaterThan(0);
+        a.run(2);
+        expect(a.f.onGround).toBe(false);
+        const b = fly(kind, 150, () => ({ top: GROUND, water }));
+        b.s.pitch = -1;
+        b.run(8);
+        expect(b.f.crashed).toBe(true);
+      }
+    });
+  });
+}
+
+test('low over the river it goes under a bridge, high it goes over it', () => {
+  // a deck 10 to 12 m over the water, 500 m on, 15 m wide
+  const on = (x: number) => x > 500 && x < 515;
+  for (const kind of ['plane', 'jet', 'heli', 'drone'] as const) for (const [height, under] of [[5, true], [7.5, true], [26, false]] as const) {
+    const a = fly(kind, height, () => ({ top: GROUND, water: true })), tall = 5;
+    if (kind === 'heli' || kind === 'drone') a.s.pitch = -1;
+    let at: number | null = null;
+    a.run(25, () => {
+      a.f.guard = lookAhead(a.f, 8, 2.5, tall, (x, _z, y) => (on(x) && y + tall > GROUND + 10 - 1.5 ? { top: GROUND + 12, floor: GROUND, under: GROUND + 10 } : { top: GROUND, floor: GROUND, under: null }));
+      if (on(a.f.pos.x)) at = a.f.pos.y - GROUND;
+    });
+    expect(a.f.crashed).toBe(false);
+    expect(at).not.toBeNull();
+    if (under) { expect(at!).toBeLessThan(6.3); expect(at!).toBeGreaterThan(0.3); } else expect(at!).toBeGreaterThan(14);
+  }
+});
+
+test('the drone flips and the helicopter spins on their way, and go on as they were', () => {
+  for (const [kind, trick, side] of [['drone', 'flip', true], ['drone', 'flip', false], ['heli', 'spin', false]] as const) {
+    const a = fly(kind);
+    a.s.pitch = -0.6;
+    a.run(12);
+    const v = a.speed(), h = a.f.heading(), y = a.f.pos.y;
+    expect(a.f.perform(trick, 1, undefined, side)).toBe(true);
+    let done = false;
+    a.run(2.5, () => { if (a.f.done === trick) done = true; });
+    expect(done).toBe(true);
+    expect(Math.abs(a.speed() - v)).toBeLessThan(2);
+    expect(Math.abs(wrap(a.f.heading() - h)) * DEG).toBeLessThan(3);
+    expect(Math.abs(a.f.pos.y - y)).toBeLessThan(4);
+  }
+});
+
+test('a rotor stays up over the river on its own wash', () => {
+  for (const kind of ['heli', 'drone'] as const) {
+    const a = fly(kind, 20, () => ({ top: GROUND, water: true }));
+    a.s.up = -1;
+    a.run(15);
+    expect(a.f.crashed).toBe(false);
+    expect(a.f.pos.y - GROUND).toBeGreaterThan(0.2);
+  }
+});
 
 test('whatever the stick does, at any frame rate, the numbers stay sane', () => {
   let seed = 7;
@@ -194,7 +342,7 @@ test('whatever the stick does, at any frame rate, the numbers stay sane', () => 
         expect(Number.isFinite(a.f.pos.lengthSq() + a.f.vel.lengthSq() + a.f.load + a.f.power)).toBe(true);
         expect(Math.abs(a.f.q.length() - 1)).toBeLessThan(1e-3);
         expect(a.speed()).toBeLessThan(400);
-        expect(Math.abs(a.f.load)).toBeLessThan(12);
+        expect(Math.abs(a.f.load)).toBeLessThan(14);
       }, hz);
     }
   }

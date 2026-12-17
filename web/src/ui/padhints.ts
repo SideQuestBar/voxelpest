@@ -37,7 +37,7 @@ export class PadHints {
       : mode === 'walk' ? [one(['LS'], p.walk), one(['RS'], p.look), one(['A'], p.jump)]
         : mode === 'drive' ? [one(['RT'], p.gas), one(['LT'], p.brake), one(['A'], p.hand), one(['B'], p.boost), one(['Y'], p.road),
           ...(extra === 'police' ? [one(['X'], p.lights)] : [])]
-          : [one(['LS'], p.steer), one(['LT', 'RT'], extra === 'rotor' ? p.climb : p.throttle), one(['RS'], p.look), one(['Y'], p.air)];
+          : [one(['LS'], p.steer), one(['LT', 'RT'], extra === 'rotor' ? p.climb : p.throttle), one(['A'], p.trick), one(['RS'], p.look), one(['Y'], p.air)];
     if (mode === 'drive' || mode === 'fly') rows.push(one(['R3'], p.view));
     rows.push(one(['up'], p.map));
     this.root.innerHTML = rows.join('');

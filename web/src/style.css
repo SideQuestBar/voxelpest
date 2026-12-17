@@ -731,9 +731,9 @@ body.in-app #fs-btn { display: none !important; }
 }
 
 /* from the seat or from behind: beside the vehicles (on a small screen under the chip, where the row of them goes) */
-#view-btn { width: var(--h); height: var(--h); padding: 0; justify-content: center; border-radius: .625rem; background: var(--paper); box-shadow: var(--shadow);
+#view-btn, #sound-btn { width: var(--h); height: var(--h); padding: 0; justify-content: center; border-radius: .625rem; background: var(--paper); box-shadow: var(--shadow);
   backdrop-filter: blur(.5rem); -webkit-backdrop-filter: blur(.5rem); touch-action: none; }
-#view-btn svg { width: 1.0625rem; height: 1.0625rem; }
+#view-btn svg, #sound-btn svg { width: 1.0625rem; height: 1.0625rem; }
 #view-btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
 /* ---------------------------------------------------------------- the map of the city over the whole screen (ui/bigmap.ts) */
@@ -771,3 +771,21 @@ body.bigmap-open #labels, body.bigmap-open #addr-pin, body.bigmap-open #me-pin, 
   #bigmap .seg button { flex: 1; justify-content: center; }
   #bigmap .seg span { display: none; }
 }
+
+/* the flight's sound: its button only while flying */
+body:not([data-mode="fly"]) #sound-btn { display: none; }
+#sound-btn .mute, #sound-btn[aria-pressed="false"] .waves { display: none; }
+#sound-btn[aria-pressed="false"] .mute { display: inline; }
+
+/* what was flown well (ui/stunts.ts), over the upper middle of the picture */
+#stunt { position: fixed; z-index: 3; left: 50%; top: 22%; transform: translate(-50%, .75rem) scale(.9); display: flex; align-items: baseline; gap: .625rem; white-space: nowrap;
+  max-width: calc(100vw - 2rem); color: #fff; font-size: 1.5rem; text-shadow: 0 2px 8px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .6); opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; }
+#stunt b { font-weight: 800; letter-spacing: -.01em; }
+#stunt span { font-weight: 700; color: #ffc948; font-variant-numeric: tabular-nums; }
+#stunt small { font-size: .875rem; font-weight: 600; opacity: .85; }
+#stunt.on { opacity: 1; transform: translate(-50%, 0) scale(1); transition: opacity .08s, transform .22s cubic-bezier(.2, 1.7, .4, 1); }
+#stunt.lost span, #stunt.lost b { color: #ff9a8a; }
+#stunt.record { font-size: 1.875rem; }
+body.noui #stunt, body:not([data-mode="fly"]) #stunt { display: none; }
+@media (max-width: 700px), (max-height: 500px) { #stunt { font-size: 1.1875rem; } #stunt.record { font-size: 1.375rem; } }
+@media (prefers-reduced-motion: reduce) { #stunt, #stunt.on { transition: opacity .1s; transform: translate(-50%, 0); } }

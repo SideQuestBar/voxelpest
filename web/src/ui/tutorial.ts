@@ -110,8 +110,8 @@ function controls(kind: 'touch' | 'mouse' | 'pad', mode: 'walk' | 'drive' | 'fly
   const btn = (b: 'A' | 'B' | 'X' | 'Y') => `<kbd class="pb pb-${b}">${b}</kbd>`, pill = (s: string) => k(s, 'pill'), word = (s: string) => k(s, 'word');
   if (mode === 'fly') {
     if (kind === 'mouse') return [[cluster('W', 'A', 'S', 'D'), a.pitchRoll], [`${k('Q')}${k('E')}`, a.yawFly], [`${k('Space', 'wide')}${k('Shift', 'wide')}${or}${k('R')}${k('F')}`, a.upDown],
-      [word(a.mouse), a.lookDrag], [k('C'), a.seat], [k('V'), a.nextAir], [k('T'), a.again], [k('M'), a.bigMap]];
-    if (kind === 'pad') return [[pill('LS'), a.pitchRoll], [`${btn('X')}${btn('B')}`, a.yawFly], [pill('RS'), a.camFly], [`${pill('RT')}${pill('LT')}`, a.upDown], [`${pill('LB')}${pill('RB')}`, a.nextAirPad], [btn('Y'), a.again], [pill('RS'), a.seatPad], [padKey('up'), a.bigMap]];
+      [k('X'), a.trick], [word(a.mouse), a.lookDrag], [k('C'), a.seat], [k('V'), a.nextAir], [k('T'), a.again], [k('N'), a.sound], [k('M'), a.bigMap]];
+    if (kind === 'pad') return [[pill('LS'), a.pitchRoll], [btn('A'), a.trick], [`${btn('X')}${btn('B')}`, a.yawFly], [pill('RS'), a.camFly], [`${pill('RT')}${pill('LT')}`, a.upDown], [`${pill('LB')}${pill('RB')}`, a.nextAirPad], [btn('Y'), a.again], [pill('RS'), a.seatPad], [padKey('up'), a.bigMap]];
     return [[word(a.stick), a.pitchRoll], [word(a.pedals), a.climb], [word(a.drag), a.look]];
   }
   if (kind === 'mouse') return mode === 'walk'
