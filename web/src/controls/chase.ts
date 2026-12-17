@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import type { World } from '../engine/world';
 import { clamp, smoothstep, wrapPi } from '../util';
+import { ViewDrag } from './drag';
 import type { Input } from './input';
+import { outside } from './seat';
 import type { Spec } from './vehicles';
 
 export const FOV = 62;
@@ -30,40 +32,19 @@ export class Chase {
   private fov = FOV;
   private lastSpeed = 0;
   private t = 0;
-  private drag: { id: number; x: number; y: number } | null = null;
+  private readonly drag: ViewDrag;
   private readonly p = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
 
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly world: World, private readonly input: Input,
-    private readonly dom: HTMLElement) {
-    addEventListener('pointerdown', (e) => {
-      if (!this.on || this.drag) return;
-      const t = e.target as Element | null;
-      if (e.pointerType === 'mouse' ? t !== dom || e.button !== 0 : !(t === dom || t?.closest?.('.label, #sq-pin'))) return;
-      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      if (e.pointerType === 'mouse') { dom.setPointerCapture?.(e.pointerId); dom.style.cursor = 'grabbing'; }
-    });
-    addEventListener('pointermove', (e) => {
-      const d = this.drag;
-      if (!d || e.pointerId !== d.id) return;
-      const k = e.pointerType === 'mouse' ? 0.0055 : 0.0085;
-      this.turn((e.clientX - d.x) * k, (e.clientY - d.y) * k * 0.7);
-      d.x = e.clientX; d.y = e.clientY;
-    });
-    const up = (e: PointerEvent) => {
-      if (this.drag?.id !== e.pointerId) return;
-      this.drag = null;
-      if (this.on) dom.style.cursor = 'grab';
-    };
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
+    dom: HTMLElement) {
+    this.drag = new ViewDrag(dom, () => this.on, (dx, dy) => this.turn(dx, dy));
   }
 
   set active(on: boolean) {
     if (on === this.on) return;
     this.on = on;
-    this.drag = null;
-    this.dom.style.cursor = on ? 'grab' : '';
+    this.drag.drop();
   }
 
   get active() { return this.on; }
@@ -87,7 +68,7 @@ export class Chase {
     const sp = v.spec, [back, up, lookY, ahead] = sp.cam, pad = this.input.pad, cam = this.camera;
     this.t += dt;
     if (this.on && (pad.rx || pad.ry)) this.turn(pad.rx * Math.abs(pad.rx) * 2.6 * dt, pad.ry * Math.abs(pad.ry) * 1.5 * dt);
-    if (this.drag) this.idle = 0;
+    if (this.drag.active) this.idle = 0;
     this.idle += dt;
     const s = Math.abs(v.speed), rel = Math.min(s / sp.vmax, 1), fast = smoothstep(0.08, 1, rel);
     // back behind once the camera controls rest, smoothly, quicker when moving
@@ -128,6 +109,7 @@ export class Chase {
     // soon as the camera swings round: looking ahead of it then, the vehicle turned about a point off its centre
     const a = ahead * (1 - smoothstep(0, 0.45, Math.abs(this.yaw)));
     this.look.set(v.pos.x + Math.cos(v.heading) * a, this.lookY, v.pos.z + Math.sin(v.heading) * a);
+    outside(cam);
     cam.position.copy(p);
     cam.lookAt(this.look);
     // the view widens with speed

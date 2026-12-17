@@ -221,14 +221,18 @@ function fourWheels(kind: VehicleKind, rear = 1): WheelSpot[] {
 }
 
 // ------------------------------------------------------------------ the saloon: the taxi and the police Škoda
-function saloon(k: Kit, body: number, opts: { roofBody?: boolean } = {}) {
+// for the view from the seat the body is open between the windscreen and the back shelf (tub: the outline goes down to
+// the floor there), or its waistline would lie over the dashboard like a lid: the doors are the cabin's (cabins.ts)
+const tub = (inside: boolean, front: number, rear: number): P2[] => (inside ? [[front, 0.36], [rear, 0.36]] : []);
+
+function saloon(k: Kit, body: number, opts: { roofBody?: boolean; inside?: boolean } = {}) {
   const M = mats(), s = SPECS.police, [fa, ra] = s.axles, ay = s.r, ar = 0.4, W = s.wid;
   const lower: P2[] = [
     ...archedBottom(-2.3, 2.3, 0.3, ay, [[ra, ar], [fa, ar]]),
-    [2.345, 0.42], [2.35, 0.6], [2.3, 0.72], [2.12, 0.8], [1.0, 0.97], [-1.6, 1.0], [-2.0, 1.02], [-2.28, 0.98], [-2.345, 0.86], [-2.35, 0.45],
+    [2.345, 0.42], [2.35, 0.6], [2.3, 0.72], [2.12, 0.8], [1.0, 0.97], ...tub(!!opts.inside, 0.99, -1.59), [-1.6, 1.0], [-2.0, 1.02], [-2.28, 0.98], [-2.345, 0.86], [-2.35, 0.45],
   ];
   k.profile(lower, W, M.paint, body, 0, 0.05);
-  k.box(4.4, 0.42, 1.2, M.matte, 0x202326, 0, 0.5, 0);                       // under the body, between the wheels
+  if (!opts.inside) k.box(4.4, 0.42, 1.2, M.matte, 0x202326, 0, 0.5, 0);     // under the body, between the wheels
   const gh: P2[] = [[1.06, 0.93], [0.02, 1.44], [-0.55, 1.475], [-1.12, 1.44], [-2.04, 1.03], [-2.02, 0.93]];
   k.profile(gh, W - 0.2, M.paint, opts.roofBody === false ? BLACK : body, 0, 0.06);
   // glass
@@ -260,9 +264,9 @@ function saloon(k: Kit, body: number, opts: { roofBody?: boolean } = {}) {
   k.cyl(0.024, 0.162, M.matte, 0x111214, -2.31, 0.27, -0.52, 'x', 10);
 }
 
-function taxi() {
+function taxi(inside = false) {
   const k = new Kit(), M = mats(), Y = 0xf3c316;
-  saloon(k, Y);
+  saloon(k, Y, { inside });
   // the black and yellow check along the doors
   k.mirror((sd) => {
     for (let i = 0; i < 16; i++) for (let row = 0; row < 2; row++) {
@@ -286,9 +290,9 @@ function taxi() {
   return m;
 }
 
-function police() {
+function police(inside = false) {
   const k = new Kit(), M = mats(), s = SPECS.police, W = s.wid;
-  saloon(k, WHITE);
+  saloon(k, WHITE, { inside });
   // the livery: a 1024 × 512 canvas, the two sides (front on the right for the right side), the bonnet and the boot
   const at = new Atlas(1024, 512), dec = decalMat(at);
   const X0 = -2.3, X1 = 2.3, Y0 = 0.34, Y1 = 0.98, BLUE = '#2d5aa8', CHECK = '#d6e01f';
@@ -341,14 +345,14 @@ function police() {
 }
 
 // ------------------------------------------------------------------ Trabant 601: pale blue with a white roof
-function trabant() {
+function trabant(inside = false) {
   const k = new Kit(), M = mats(), s = SPECS.trabant, [fa, ra] = s.axles, W = s.wid, BODY = 0x9cbcd2, ROOF = 0xf1efe6, CH = 0xd9dcdc;
   const lower: P2[] = [
     ...archedBottom(-1.74, 1.73, 0.27, s.r, [[ra, 0.37], [fa, 0.37]]),
-    [1.775, 0.38], [1.78, 0.6], [1.745, 0.77], [1.63, 0.83], [0.72, 0.9], [-1.25, 0.93], [-1.68, 0.9], [-1.77, 0.8], [-1.775, 0.4],
+    [1.775, 0.38], [1.78, 0.6], [1.745, 0.77], [1.63, 0.83], [0.72, 0.9], ...tub(inside, 0.71, -1.24), [-1.25, 0.93], [-1.68, 0.9], [-1.77, 0.8], [-1.775, 0.4],
   ];
   k.profile(lower, W, M.paint, BODY, 0, 0.06);
-  k.box(3.3, 0.42, 0.98, M.matte, 0x24262a, 0, 0.48, 0);
+  if (!inside) k.box(3.3, 0.42, 0.98, M.matte, 0x24262a, 0, 0.48, 0);
   const gw = W - 0.14;
   k.profile([[0.79, 0.86], [0.17, 1.4], [-0.9, 1.415], [-1.37, 0.86]], gw, M.paint, BODY, 0, 0.06);
   k.profile([[0.24, 1.365], [0.13, 1.425], [-0.88, 1.44], [-0.98, 1.37]], gw + 0.03, M.paint, ROOF, 0, 0.05);   // the white roof
@@ -409,7 +413,8 @@ export function riderHead(k: Kit, x: number, y: number) {
 }
 
 // ------------------------------------------------------------------ the lime city bike (no operator's name on it), and its rider
-function bubi() {
+// inside: without the rider's head, for the view from his eyes
+function bubi(inside = false) {
   const k = new Kit(), M = mats(), LIME = 0x96d21c, CH = 0xc4c9cd, BB: P2 = [-0.1, 0.28];
   const T = (a: P3, b: P3, r = 0.022, c = LIME, m: THREE.Material = M.paint) => k.tube(a, b, r, m, c);
   // the step-through frame: a curved down tube from the head tube to the bottom bracket
@@ -487,9 +492,11 @@ function bubi() {
   // the blazer worn open: the white shirt shows down the whole front between its edges, which stand a little proud
   k.box(0.45, 0.02, 0.13, M.matte, SHIRT, -0.035, 1.24, 0, 0, 0, 1.088);
   k.mirror((s) => k.box(0.46, 0.035, 0.035, M.matte, RIDER.LAPEL, -0.03, 1.238, s * 0.082, 0, 0, 1.088));
-  k.cyl(0.055, 0.2, M.matte, SKIN, 0.02, 1.57, 0, 'y', 10);                     // neck
-  k.box(0.13, 0.035, 0.15, M.matte, SHIRT, 0.015, 1.535, 0, 0, 0, -0.2);        // collar
-  riderHead(k, 0.04, 1.69);
+  if (!inside) {
+    k.cyl(0.055, 0.2, M.matte, SKIN, 0.02, 1.57, 0, 'y', 10);                   // neck
+    k.box(0.13, 0.035, 0.15, M.matte, SHIRT, 0.015, 1.535, 0, 0, 0, -0.2);      // collar
+    riderHead(k, 0.04, 1.69);
+  }
   k.mirror((s) => {
     k.tube([-0.03, 1.46, s * 0.18], [0.09, 1.27, s * 0.24], 0.045, M.matte, JACKET);
     k.tube([0.09, 1.27, s * 0.24], [0.19, 1.1, s * 0.29], 0.04, M.matte, JACKET);
@@ -504,14 +511,14 @@ function bubi() {
 }
 
 // ------------------------------------------------------------------ BKK bus: a blue Citaro C2, route 7
-function bus() {
+function bus(inside = false) {
   const k = new Kit(), M = mats(), s = SPECS.bus, [fa, ra] = s.axles, W = s.wid, BLUE = 0x2b93d9, DARK = 0x141b20, z = W / 2;
   const body: P2[] = [
     ...archedBottom(-6.02, 6.02, 0.3, s.r, [[ra, 0.6], [fa, 0.58]]),
     [6.07, 0.45], [6.08, 1.0], [6.05, 2.7], [5.98, 2.93], [5.84, 2.99], [-5.9, 2.99], [-6.03, 2.92], [-6.07, 2.6], [-6.08, 0.45],
   ];
   k.profile(body, W, M.paint, BLUE, 0, 0.12);
-  k.box(11.6, 0.8, 1.3, M.matte, 0x1e2226, 0, 0.7, 0);
+  if (!inside) k.box(11.6, 0.8, 1.3, M.matte, 0x1e2226, 0, 0.7, 0);
   // the roof: air conditioning in front, a smaller hatch behind
   k.plan([[3.6, -0.9], [3.6, 0.9], [-0.9, 0.9], [-0.9, -0.9]], 0.2, M.paint, 0x3a9ddc, 2.95, 0.08);
   k.plan([[-3.2, -0.6], [-3.2, 0.6], [-4.6, 0.6], [-4.6, -0.6]], 0.1, M.paint, 0x3a9ddc, 2.95, 0.04);
@@ -585,7 +592,7 @@ function bus() {
 }
 
 // ------------------------------------------------------------------ the supercar: a low orange wedge, engine behind the seats
-function supercar() {
+function supercar(inside = false) {
   const k = new Kit(), M = mats(), s = SPECS.super, [fa, ra] = s.axles, ay = s.r, ar = 0.4, W = s.wid, BODY = 0xf2760f, CARBON = 0x17191b;
   // the body from the side: a nose a hand over the road, one line up over the bonnet to the roof, the engine deck.
   // The bonnet is low over the front wheel, so the bevel is a small one: the extrusion's flat side is the outline
@@ -593,10 +600,10 @@ function supercar() {
   // side closed over the wheel (0.07 did: 5 cm of bonnet over the arch; 0.03 leaves it room)
   const lower: P2[] = [
     ...archedBottom(-2.2, 2.2, 0.17, ay, [[ra, ar], [fa, ar]]),
-    [2.275, 0.25], [2.27, 0.44], [2.05, 0.62], [1.25, 0.84], [-0.5, 0.86], [-1.85, 0.9], [-2.24, 0.86], [-2.275, 0.6], [-2.26, 0.3],
+    [2.275, 0.25], [2.27, 0.44], [2.05, 0.62], [1.25, 0.84], ...tub(inside, 1.24, -0.79), [inside ? -0.8 : -0.5, 0.86], [-1.85, 0.9], [-2.24, 0.86], [-2.275, 0.6], [-2.26, 0.3],
   ];
   k.profile(lower, W, M.paint, BODY, 0, 0.03);
-  k.box(4.2, 0.3, 1.2, M.matte, 0x1c1e20, 0, 0.36, 0);
+  if (!inside) k.box(4.2, 0.3, 1.2, M.matte, 0x1c1e20, 0, 0.36, 0);
   const cabin: P2[] = [[1.3, 0.72], [0.28, 1.15], [-0.42, 1.17], [-1.75, 0.89], [-1.7, 0.8]];
   k.profile(cabin, W - 0.4, M.paint, BODY, 0, 0.08);
   k.slope([1.2, 0.85], [0.28, 1.15], W - 0.56, M.glass, 0x1a2329, [0.02, 0.04]);
@@ -625,5 +632,6 @@ function supercar() {
   return m;
 }
 
-const BUILD: Record<VehicleKind, () => Model> = { taxi, trabant, police, bubi, bus, super: supercar };
-export const buildModel = (k: VehicleKind) => BUILD[k]();
+const BUILD: Record<VehicleKind, (inside?: boolean) => Model> = { taxi, trabant, police, bubi, bus, super: supercar };
+// inside: as it is seen by who drives it
+export const buildModel = (k: VehicleKind, inside = false) => BUILD[k](inside);

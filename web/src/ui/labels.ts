@@ -33,8 +33,8 @@ export class Labels {
   }
 
   // call with the camera's matrices up to date for this frame (camera.updateMatrixWorld()), or the names lag a frame
-  // behind the city and shake while it turns
-  update(camera: THREE.PerspectiveCamera, w: number, h: number, far = 1) {
+  // behind the city and shake while it turns. low: none further down the page (a dashboard is there)
+  update(camera: THREE.PerspectiveCamera, w: number, h: number, far = 1, low = h) {
     const taken: number[][] = [], wants: typeof this.items = [];
     for (const it of this.items) {
       const l = it.l;
@@ -42,7 +42,7 @@ export class Labels {
       const d = this.v.distanceTo(camera.position);
       this.v.project(camera);
       it.x = ((this.v.x + 1) / 2) * w; it.y = ((1 - this.v.y) / 2) * h;
-      if (this.on && this.v.z < 1 && Math.abs(this.v.x) < 1.05 && Math.abs(this.v.y) < 1.05 && d < l.far * far && d > 25) wants.push(it);
+      if (this.on && this.v.z < 1 && Math.abs(this.v.x) < 1.05 && Math.abs(this.v.y) < 1.05 && it.y < low && d < l.far * far && d > 25) wants.push(it);
     }
     const show = new Set<(typeof this.items)[number]>();
     for (const pass of [true, false]) {

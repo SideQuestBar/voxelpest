@@ -5,21 +5,26 @@
 import { storage } from './util';
 
 export type Instruments = 'all' | 'basic' | 'off';
+export type MapTone = 'auto' | 'light' | 'dark';
 
 export interface Settings {
   minimap: boolean;
   northUp: boolean;          // the minimap keeps north up (else it turns with the view)
+  mapTone: MapTone;          // the maps from above: light by day and dark at night, or always one of them
   names: boolean;            // place names over the map
   speed: boolean;            // the speedometer when driving
   instruments: Instruments;  // flying: the whole panel, the essential dials, or none
   invert: boolean;           // flying: stick forward raises the nose
+  seat: boolean;             // driving and flying seen from the seat, on a screen
+  droneCam: boolean;         // the drone from its own camera, on a screen
+  vrSeat: boolean;           // VR: from the seat (and the drone's camera)
   snapTurn: boolean;         // VR: the right stick turns in steps
   vignette: boolean;         // VR: the view narrows while the world turns or speeds up
   others: boolean;           // other people: seen, and seeing this visitor (net/multiplayer.ts)
 }
 
 const KEY = 'voxelpest-settings';
-const DEFAULTS: Settings = { minimap: true, northUp: false, names: true, speed: true, instruments: 'all', invert: false, snapTurn: true, vignette: true, others: true };
+const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, others: true };
 
 function load(): Settings {
   const out = { ...DEFAULTS };
@@ -29,6 +34,7 @@ function load(): Settings {
       if (typeof saved[k] === typeof DEFAULTS[k]) (out as Record<string, unknown>)[k] = saved[k];
     }
     if (!['all', 'basic', 'off'].includes(out.instruments)) out.instruments = 'all';
+    if (!['auto', 'light', 'dark'].includes(out.mapTone)) out.mapTone = 'auto';
   } catch { /* a broken note: the defaults */ }
   return out;
 }

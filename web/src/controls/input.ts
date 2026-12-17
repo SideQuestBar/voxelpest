@@ -113,7 +113,7 @@ export class Input {
   // read the controller once a frame (the browser only reports one after a button has been pressed on it)
   // Two VR controllers as one standard pad: the thumbsticks are the sticks, the triggers the triggers, the grips the
   // bumpers; A and B on the right hand; on the left, X is the pad's Y (back on the road, back in the air) and Y its
-  // View (the next mode); pressing a stick is pressing it
+  // Menu; pressing a stick is pressing it
   private xrPad(): boolean {
     let L: Gamepad | null = null, R: Gamepad | null = null;
     for (const src of this.xr?.inputSources ?? []) {
@@ -128,7 +128,7 @@ export class Input {
     [p.rx, p.ry] = stick(ax(R, 2), ax(R, 3));
     p.lt = val(L); p.rt = val(R);
     const held: boolean[] = [];
-    held[PAD.A] = b(R, 4); held[PAD.B] = b(R, 5); held[PAD.Y] = b(L, 4); held[PAD.VIEW] = b(L, 5);
+    held[PAD.A] = b(R, 4); held[PAD.B] = b(R, 5); held[PAD.Y] = b(L, 4); held[PAD.MENU] = b(L, 5);
     held[PAD.LB] = b(L, 1); held[PAD.RB] = b(R, 1); held[PAD.LS] = b(L, 3); held[PAD.RS] = b(R, 3);
     p.held = this.real = held;
     if (!p.on) { p.on = true; this.onPad?.(true); }

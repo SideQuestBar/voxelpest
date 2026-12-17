@@ -23,6 +23,7 @@ export interface MenuHandlers {
   places(): [string, string][];  // key and name, in the Places list's order
   place(key: string): void;
   bar(): void;
+  map(): void;           // the map of the city over the whole screen
   help(): void;
   about(): void;
   rows: MenuRow[];       // Date, time & weather
@@ -37,7 +38,7 @@ type Page = 'top' | 'places' | 'time' | 'settings' | 'pick';
 type Dir = 'u' | 'd' | 'l' | 'r';
 
 // what an Esc closes rather than opening the desktop app's menu
-const POPUPS = 'dialog[open], #places-panel:not([hidden]), #time-card:not([hidden]), #players-card:not([hidden]), #mc-panel:not([hidden])';
+const POPUPS = 'dialog[open], #bigmap:not([hidden]), #places-panel:not([hidden]), #time-card:not([hidden]), #players-card:not([hidden]), #mc-panel:not([hidden])';
 const chev = (d: number) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d > 0 ? 'M6 3l5 5-5 5' : 'M10 3L5 8l5 5'}" fill="none"
   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
@@ -203,6 +204,7 @@ export class Menu {
     }
     this.close();
     if (act === 'bar') this.on.bar();
+    if (act === 'map') this.on.map();
     if (act === 'help') this.on.help();
     if (act === 'about') this.on.about();
     if (act === 'quit') void this.host?.quit();
@@ -263,6 +265,7 @@ export class Menu {
     if (p === 'top') {
       const full = this.host ? !fullscreenAlways : !!this.fs;
       list = `<button class="am-item" data-act="resume">${t.menuResume}${kbd('Esc')}</button>
+        <button class="am-item" data-act="map">${t.bigMap}${kbd('M')}</button>
         <button class="am-item am-sub" data-act="places">${t.places}${more}</button>
         <button class="am-item am-sub" data-act="time">${t.menuTime}<span class="am-val"></span>${more}</button>
         ${pick ? `<button class="am-item am-sub" data-act="pick">${esc(pick.title)}<span class="am-val">${esc(pick.items.find(([k]) => k === pick.current)?.[1] ?? '')}</span>${more}</button>` : ''}

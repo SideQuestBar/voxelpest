@@ -3,6 +3,7 @@
 // controls as a list). The first walk and the first drive open their tab once (flags in localStorage). "Got it"
 // (A or B on a controller: main.ts), Esc or a tap outside dismisses it for good (a flag in localStorage); the ? button
 // in the bottom bar brings it back. ?tutorial=1 forces it, ?tutorial=0 hides it.
+import { padKey } from './padhints';
 import { onLang, T } from '../i18n';
 import { h, isTouch, storage } from '../util';
 import { desktop } from './desktop';
@@ -109,18 +110,18 @@ function controls(kind: 'touch' | 'mouse' | 'pad', mode: 'walk' | 'drive' | 'fly
   const btn = (b: 'A' | 'B' | 'X' | 'Y') => `<kbd class="pb pb-${b}">${b}</kbd>`, pill = (s: string) => k(s, 'pill'), word = (s: string) => k(s, 'word');
   if (mode === 'fly') {
     if (kind === 'mouse') return [[cluster('W', 'A', 'S', 'D'), a.pitchRoll], [`${k('Q')}${k('E')}`, a.yawFly], [`${k('Space', 'wide')}${k('Shift', 'wide')}${or}${k('R')}${k('F')}`, a.upDown],
-      [word(a.mouse), a.lookDrag], [k('V'), a.nextAir], [k('T'), a.again]];
-    if (kind === 'pad') return [[pill('LS'), a.pitchRoll], [`${btn('X')}${btn('B')}`, a.yawFly], [pill('RS'), a.camFly], [`${pill('RT')}${pill('LT')}`, a.upDown], [`${pill('LB')}${pill('RB')}`, a.nextAirPad], [btn('Y'), a.again]];
+      [word(a.mouse), a.lookDrag], [k('C'), a.seat], [k('V'), a.nextAir], [k('T'), a.again], [k('M'), a.bigMap]];
+    if (kind === 'pad') return [[pill('LS'), a.pitchRoll], [`${btn('X')}${btn('B')}`, a.yawFly], [pill('RS'), a.camFly], [`${pill('RT')}${pill('LT')}`, a.upDown], [`${pill('LB')}${pill('RB')}`, a.nextAirPad], [btn('Y'), a.again], [pill('RS'), a.seatPad], [padKey('up'), a.bigMap]];
     return [[word(a.stick), a.pitchRoll], [word(a.pedals), a.climb], [word(a.drag), a.look]];
   }
   if (kind === 'mouse') return mode === 'walk'
-    ? [[cluster('W', 'A', 'S', 'D'), a.walk], [word(a.mouse), a.look], [k('Shift', 'wide'), a.run], [k('Space', 'wide'), a.jump], [k('Esc'), a.free]]
+    ? [[cluster('W', 'A', 'S', 'D'), a.walk], [word(a.mouse), a.look], [k('Shift', 'wide'), a.run], [k('Space', 'wide'), a.jump], [k('Esc'), a.free], [k('M'), a.bigMap]]
     : [[`${k('W')}${k('S')}${or}${k('↑')}${k('↓')}`, a.gasBrake], [`${k('A')}${k('D')}${or}${k('←')}${k('→')}`, a.steer], [k('Space', 'wide'), a.hand],
-      [word(a.mouse), a.lookDrag], [k('R'), a.road], [k('V'), a.next], [k('L'), a.blue]];
+      [word(a.mouse), a.lookDrag], [k('R'), a.road], [k('C'), a.seat], [k('V'), a.next], [k('L'), a.blue], [k('M'), a.bigMap]];
   if (kind === 'pad') return mode === 'walk'
-    ? [[pill('LS'), a.walk], [pill('RS'), a.look], [pill('LS') , a.runPad], [btn('A'), a.jump]]
+    ? [[pill('LS'), a.walk], [pill('RS'), a.look], [pill('LS') , a.runPad], [btn('A'), a.jump], [padKey('up'), a.bigMap]]
     : [[pill('RT'), a.gas], [pill('LT'), a.brake], [pill('LS'), a.steer], [pill('RS'), a.cam], [btn('A'), a.hand], [btn('B'), a.boost], [btn('Y'), a.road],
-      [`${pill('LB')}${pill('RB')}`, a.nextPad], [btn('X'), a.blue]];
+      [`${pill('LB')}${pill('RB')}`, a.nextPad], [btn('X'), a.blue], [pill('RS'), a.seatPad], [padKey('up'), a.bigMap]];
   return mode === 'walk'
     ? [[word(a.stick), a.walk], [word(a.side), a.look], [word(a.dtap), a.jump]]
     : [[word(a.stick), a.steer], [word(a.pedals), a.gasBrake], [word(a.drag), a.look]];

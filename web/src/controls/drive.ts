@@ -11,11 +11,13 @@ import * as THREE from 'three';
 import type { World } from '../engine/world';
 import { MAT } from '../meta';
 import { clamp, isTouch, smoothstep, wrapPi } from '../util';
+import { cabin, type Cabin } from './cabins';
 import { Chase } from './chase';
 import { Exhaust } from './exhaust';
 import { PAD, type Input } from './input';
 import { mats } from './kit';
 import { buildModel, type Model } from './models';
+import { Frame, Seat } from './seat';
 import { Streaks } from './streaks';
 import { SPECS, type Spec, type VehicleKind } from './vehicles';
 
@@ -32,7 +34,7 @@ export class Car {
   spec: Spec = SPECS.taxi;
   flashing = false;     // the police car's lights
   braking = false;
-  private readonly models = new Map<VehicleKind, Model>();
+  private readonly models = new Map<string, Model>();
   private model: Model;
   steer = 0;            // the front wheels' angle, radians
   course = 0;               // the way it moves: the heading, except in a slide (the camera follows this)
@@ -51,6 +53,10 @@ export class Car {
   private readonly winter = WINTER[new Date().getMonth()];
   readonly vel = new THREE.Vector3();
   readonly chase: Chase;
+  readonly seat: Seat;
+  readonly frame = new Frame();   // where the cabin is, for the view from the seat (and a headset's: vr.ts)
+  cabin!: Cabin;
+  private inside = false;
   private readonly exhaust: Exhaust;
   private readonly streaks: Streaks;
   private last = { x: 0, y: 0, z: 0, h: 0 };
@@ -62,6 +68,8 @@ export class Car {
     scene.add(this.head, this.head.target);
     this.model = this.use('taxi');
     this.chase = new Chase(camera, world, input, dom);
+    this.seat = new Seat(dom, input);
+    this.cabin = cabin('taxi', scene);
     this.exhaust = new Exhaust(scene, isTouch() ? 90 : 220);
     this.streaks = new Streaks(scene, isTouch() ? 90 : 180, dom);
   }
@@ -73,13 +81,27 @@ export class Car {
   get drift() { return wrapPi(this.heading - this.course); }
 
   private use(k: VehicleKind) {
-    let m = this.models.get(k);
+    const inside = this.inside, key = inside ? `${k}-in` : k;
+    let m = this.models.get(key);
     if (!m) {
-      m = buildModel(k);
-      this.models.set(k, m);
+      m = buildModel(k, inside);
+      this.models.set(key, m);
       this.scene.add(m.g);
     }
     return m;
+  }
+
+  // from the driver's seat, or from behind
+  get first() { return this.inside; }
+  set first(on: boolean) {
+    if (on === this.inside) return;
+    this.inside = on;
+    const was = this.model;
+    this.model = this.use(this.kind);
+    this.model.g.visible = was.g.visible;
+    if (was !== this.model) was.g.visible = false;
+    this.pose();
+    if (!on) this.chase.reset(this);
   }
 
   // another vehicle where this one stands, facing the same way; back on the road if it doesn't fit there
@@ -91,6 +113,9 @@ export class Car {
     this.spec = SPECS[k];
     this.model = this.use(k);
     this.model.g.visible = on;
+    this.cabin.g.visible = false;
+    this.cabin = cabin(k, this.scene);
+    this.frame.reset();
     this.speed = clamp(this.speed, -this.spec.reverse, this.spec.vmax);
     this.steer = 0;
     this.lean = 0;
@@ -107,14 +132,18 @@ export class Car {
     this.course = heading; this.sliding = false;
     this.speed = 0; this.vy = 0; this.steer = 0; this.lean = 0;
     this.last = { x, y, z, h: heading };
+    this.frame.reset();
     this.pose();
     this.chase.reset(this);
+    if (this.inside) this.view(0);
   }
 
   show(on: boolean, night: number) {
     this.model.g.visible = on;
     this.night = night;
-    this.chase.active = on;
+    this.chase.active = on && !this.inside;
+    this.seat.active(on && this.inside);
+    this.cabin.g.visible = on && this.inside;
     this.exhaust.mesh.visible = on;
     if (!on) { this.exhaust.clear(); this.streaks.mesh.visible = false; }
     this.head.intensity = on ? (this.kind === 'bubi' ? 20 : this.kind === 'bus' ? 80 : 60) * night : 0;
@@ -266,12 +295,25 @@ export class Car {
     if (dt > 0) this.blur += (smoothstep(0.18 * per, 0.45 * per, Math.abs(roll)) - this.blur) * (1 - Math.exp(-dt * 10));
     if (bike && throttle > 0 && this.speed > 0.1) this.crank += ((this.speed * dt) / 4.6) * Math.PI * 2;
     this.pose();
-    this.chase.update(dt, this);
+    this.view(dt);
     this.vel.set(f.x * this.speed, this.vy, f.y * this.speed);
     const gas = throttle > 0 ? throttle : this.speed < 0.5 && throttle < 0 ? -throttle : 0;
     const cold = Math.max(this.levels.snow, this.winter * (0.75 + 0.25 * this.night));
     this.exhaust.update(dt, sp, this.model.g, this.vel, ground, gas, this.night, cold, this.braking);
     this.streaks.update(this.camera, this.pos, this.vel, sp.boost > sp.vmax ? smoothstep(sp.vmax, sp.boost, Math.abs(this.speed)) : 0, this.night);
+  }
+
+  // the camera: in the seat, the view widening a little with speed, or behind
+  private view(dt: number) {
+    if (!this.inside) { this.chase.update(dt, this); return; }
+    const c = this.cabin, max = Math.atan((this.spec.axles[0] - this.spec.axles[1]) / this.spec.turn);
+    this.frame.follow(dt, this.pos, this.quat, 16);
+    c.g.position.copy(this.frame.pos);
+    c.g.quaternion.copy(this.frame.quat);
+    this.model.g.position.y = this.frame.pos.y;   // the body goes with the cabin, not with the kerbs' jolts
+    c.move(clamp(this.steer / max, -1, 1), 0);
+    const s = Math.abs(this.speed);
+    this.seat.update(dt, this.camera, this.frame, c, s, 72 + 0.7 * this.spec.feel.fov * smoothstep(0.1, 1, s / this.spec.vmax));
   }
 
   // the model where the vehicle is, and the headlamp ahead of it

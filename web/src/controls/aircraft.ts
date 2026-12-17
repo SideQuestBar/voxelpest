@@ -9,20 +9,22 @@ import { storage } from '../util';
 export type AircraftKind = 'drone' | 'plane' | 'heli' | 'jet';
 export const AIRCRAFT: AircraftKind[] = ['drone', 'plane', 'heli', 'jet'];
 
-// a fixed wing's aerodynamics, per kg: fly.ts's wingStep
+// how an aeroplane flies (flight.ts), per kg
 export interface Wing {
   qs: number;         // dynamic pressure × wing area per kg, per (m/s)²
-  cla: number;        // lift per radian of angle of attack
-  a0: number;         // the angle of attack of no lift
-  stall: number;      // the angle of attack it stalls at, radians
+  lift: number;       // the most lift the wing makes (its coefficient at the stall)
+  a0: number;         // the nose over the path at no lift, and at the stall, radians
+  stall: number;
   cd0: number;        // drag: at no lift, and per lift²
   ki: number;
   thrust(p: number, v: number): number;  // m/s² at throttle p and airspeed v
   idle: number;       // drag added with the throttle shut (a windmilling propeller, an engine at idle)
   brake: number;      // drag of the airbrakes (throttle down held at idle)
-  pitch: number;      // rad/s: how fast the nose takes a new angle of attack
-  roll: number;       // rad/s at full stick, and the bank keys and the touch stick ask for
-  bank: number;
+  pitch: number;      // 1/s: how fast it takes the g the stick asks for
+  snap: number;       // 1/s: how fast it takes a roll rate
+  roll: number;       // rad/s at full stick
+  bank: number;       // the steepest bank the stick holds short of rolling over
+  turn: number;       // how much harder than its bank it turns
   gmax: number;       // the g the airframe takes, pulling and pushing
   gmin: number;
   cruise: number;     // m/s it starts at
@@ -31,36 +33,64 @@ export interface Wing {
   wheelBrake: number; // m/s² on the ground
 }
 
+// how a helicopter or a drone flies
+export interface Rotor {
+  vmax: number;       // m/s forwards at full stick, backwards, and sideways while slow
+  back: number;
+  slide: number;
+  accel: number;      // m/s² it gets there with, and 1/s how it closes in on the speed asked for
+  grip: number;
+  snap: number;       // 1/s: how fast it leans
+  tilt: number;       // the furthest it leans, radians; and round a turn
+  bank: number;
+  cheat: number;      // how much more push than its lean would give
+  turn: number;
+  drag: number;       // how far it leans into the wind flat out
+  yaw: number;        // rad/s on the pedals
+  climb: number;      // m/s up and down at full lever, m/s² to get there
+  sink: number;
+  lift: number;
+  hard: number;       // the hardest touchdown, m/s down, and the fastest
+  vland: number;
+  sits: number;       // its middle over the ground when it stands
+}
+
 export interface AirSpec {
   vmax: number;       // m/s, level
   start: number;      // metres over the ground when it takes over from the map
-  cam: [number, number, number];  // chase camera: back, up, look ahead (0 for the drone: first person)
+  cam: [number, number];  // chase camera: back, up
   fov: number;
   size: [number, number, number]; // half length, half height, half span: the room it needs to appear in
   // where it touches things: points forward and right of its middle, each from a height to a height over its base
   hull: [number, number, number, number][];
   wing?: Wing;
+  rotor?: Rotor;
 }
 
 export const AIR: Record<AircraftKind, AirSpec> = {
-  // a 5" freestyle quad: 30 km/h hovering round, 140 flat out
-  drone: { vmax: 39, start: 14, cam: [0, 0, 0], fov: 104, size: [0.12, 0.04, 0.12], hull: [[0, 0, -0.04, 0.05]] },
-  // a Cessna 172-sized trainer: 1,050 kg on a 16.2 m² wing, 180 hp; stalls at 25 m/s (49 kt), 23 with the flaps out,
-  // cruises at 55. The wing is high: its tips clear what is lower than a van
-  plane: { vmax: 63, start: 170, cam: [17, 4.6, 30], fov: 64, size: [4.1, 1.3, 5.5],
+  // a 5" freestyle quad: 140 km/h flat out
+  drone: { vmax: 39, start: 14, cam: [1.7, 0.55], fov: 104, size: [0.12, 0.04, 0.12], hull: [[0, 0, -0.04, 0.05]],
+    rotor: { vmax: 39, back: 22, slide: 15, accel: 16, grip: 2.2, snap: 9, tilt: 0.95, bank: 0.95, cheat: 1.2, turn: 2.2, drag: 0.42, yaw: 2.9,
+      climb: 14, sink: 12, lift: 22, hard: 9, vland: 18, sits: 0.05 } },
+  // a Cessna 172-sized trainer: 1,050 kg on a 16.2 m² wing; stalls at 27 m/s (52 kt), 24 with the flaps out, cruises
+  // at 54. The engine is twice the real one, and the drag with it: it gets to a speed sooner. The wing is high: its
+  // tips clear what is lower than a van
+  plane: { vmax: 66, start: 170, cam: [17, 4.6], fov: 64, size: [4.1, 1.3, 5.5],
     hull: [[2.3, 0, 0.7, 1.9], [-4.7, 0, 1.3, 2.9], [0, 5.4, 1.85, 2.4], [0, -5.4, 1.85, 2.4]],
-    wing: { qs: (0.5 * 1.225 * 16.2) / 1050, cla: 5.0, a0: -0.06, stall: 0.26, cd0: 0.032, ki: 0.045,
-      thrust: (p, v) => 3.2 * p * Math.max(0.15, 1 - (0.55 * v) / 70), idle: 0.035, brake: 0.13, pitch: 1.3, roll: 2.0, bank: 1.05, gmax: 4.4, gmin: 1.8,
-      cruise: 52, sink: 6.5, vland: 62, wheelBrake: 7 } },
+    wing: { qs: (0.5 * 1.225 * 16.2) / 1050, lift: 1.5, a0: -0.04, stall: 0.2, cd0: 0.062, ki: 0.05,
+      thrust: (p, v) => 7.2 * p * Math.max(0.15, 1 - (0.62 * v) / 70), idle: 0.03, brake: 0.13, pitch: 9, snap: 13, roll: 2.7, bank: 1.06, turn: 1.4, gmax: 4.6, gmin: 1.8,
+      cruise: 54, sink: 6.5, vland: 62, wheelBrake: 7 } },
   // Bell 407: 133 kt, 10.7 m rotor
-  heli: { vmax: 66, start: 45, cam: [19, 6.0, 20], fov: 62, size: [5.3, 1.6, 5.3],
-    hull: [[2.6, 0, 0.6, 2.4], [-2.6, 0, 0.6, 2.4], [-7.2, 0, 1.3, 2.9], [4.9, 0, 3.3, 3.8], [-4.9, 0, 3.3, 3.8], [0, 4.9, 3.3, 3.8], [0, -4.9, 3.3, 3.8]] },
-  // the fighter: 14.1 m long, 8.4 m span. Arcade numbers: it stalls at 51 m/s, makes 500 km/h dry and 680 with the
-  // afterburner (the last tenth of the throttle), and its drag is high so that shutting the throttle slows it at once
-  jet: { vmax: 189, start: 320, cam: [25, 6.2, 44], fov: 62, size: [7.3, 2.4, 4.3],
+  heli: { vmax: 66, start: 45, cam: [19, 6.0], fov: 62, size: [5.3, 1.6, 5.3],
+    hull: [[2.6, 0, 0.6, 2.4], [-2.6, 0, 0.6, 2.4], [-7.2, 0, 1.3, 2.9], [4.9, 0, 3.3, 3.8], [-4.9, 0, 3.3, 3.8], [0, 4.9, 3.3, 3.8], [0, -4.9, 3.3, 3.8]],
+    rotor: { vmax: 66, back: 14, slide: 13, accel: 8.5, grip: 1.1, snap: 4.5, tilt: 0.44, bank: 0.85, cheat: 1.9, turn: 2.2, drag: 0.14, yaw: 1.5,
+      climb: 12, sink: 10, lift: 9, hard: 6.5, vland: 14, sits: 0.02 } },
+  // the fighter: 14.1 m long, 8.4 m span. Arcade numbers: it stalls at 37 m/s, pulls 9 g from 110, makes 500 km/h dry
+  // and 680 with the afterburner (the last tenth of the throttle)
+  jet: { vmax: 189, start: 320, cam: [25, 6.2], fov: 62, size: [7.3, 2.4, 4.3],
     hull: [[6.9, 0, 1.0, 2.2], [-6.6, 0, 1.2, 4.6], [-3.9, 4.15, 1.2, 1.9], [-3.9, -4.15, 1.2, 1.9]],
-    wing: { qs: 0.0028, cla: 3.2, a0: 0, stall: 0.42, cd0: 0.1, ki: 0.09,
-      thrust: (p) => 5.5 * Math.min(p / 0.9, 1) + 4.5 * Math.max(0, (p - 0.9) / 0.1), idle: 0.03, brake: 0.2, pitch: 1.8, roll: 3.2, bank: 1.22, gmax: 9, gmin: 3,
+    wing: { qs: 0.0054, lift: 1.35, a0: 0, stall: 0.24, cd0: 0.05, ki: 0.055,
+      thrust: (p) => 5.7 * Math.min(p / 0.9, 1) + 5 * Math.max(0, (p - 0.9) / 0.1), idle: 0.02, brake: 0.14, pitch: 10, snap: 15, roll: 4.2, bank: 1.2, turn: 1.6, gmax: 9, gmin: 3,
       cruise: 120, sink: 12, vland: 125, wheelBrake: 10 } },
 };
 

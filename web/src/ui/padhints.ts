@@ -8,8 +8,9 @@ import type { Mode } from './ui';
 const ICON = {
   view: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="8.5" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.5" y="7" width="8.5" height="6.5" rx="1.2" fill="#14181c" stroke="currentColor" stroke-width="1.5"/></svg>',
   menu: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  up: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.6 2.6h2.8v3.8H6.6z" fill="currentColor"/></svg>',
 };
-type Key = 'A' | 'B' | 'X' | 'Y' | 'LB' | 'RB' | 'LT' | 'RT' | 'LS' | 'RS' | 'view' | 'menu';
+type Key = 'A' | 'B' | 'X' | 'Y' | 'up' | 'R3' | 'LB' | 'RB' | 'LT' | 'RT' | 'LS' | 'RS' | 'view' | 'menu';
 // a button as the controller shows it: the four face buttons in their colours, the rest as dark pills
 export const padKey = (k: Key) => (k.length === 1 ? `<kbd class="pk round pb-${k}">${k}</kbd>` : `<kbd class="pk">${k in ICON ? ICON[k as 'view'] : k}</kbd>`);
 
@@ -37,6 +38,8 @@ export class PadHints {
         : mode === 'drive' ? [one(['RT'], p.gas), one(['LT'], p.brake), one(['A'], p.hand), one(['B'], p.boost), one(['Y'], p.road),
           ...(extra === 'police' ? [one(['X'], p.lights)] : [])]
           : [one(['LS'], p.steer), one(['LT', 'RT'], extra === 'rotor' ? p.climb : p.throttle), one(['RS'], p.look), one(['Y'], p.air)];
+    if (mode === 'drive' || mode === 'fly') rows.push(one(['R3'], p.view));
+    rows.push(one(['up'], p.map));
     this.root.innerHTML = rows.join('');
   }
 }

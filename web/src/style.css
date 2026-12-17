@@ -610,7 +610,7 @@ body[data-mode="fly"] #credits { bottom: calc(.5rem + var(--dock, 0px) + var(--s
 body[data-mode="fly"] #padhints { bottom: calc(var(--gx) + var(--dock, 0px) + var(--sab)); }
 
 #hud { right: calc(var(--gx) + .25rem + var(--sar)); bottom: calc(2rem + var(--sab)); }
-:root[data-input="pad"] #hud { bottom: calc(var(--gx) + 3.75rem + var(--sab)); }
+:root[data-input="pad"] #hud { bottom: calc(var(--gx) + 5.25rem + var(--sab)); }
 #hud b { font-size: 3rem; }
 #toast { top: calc(.75rem + var(--sat) + 2 * var(--h) + 1.25rem); }
 #fps { top: calc(.75rem + var(--sat) + var(--h) + .5rem); }
@@ -728,4 +728,46 @@ body.in-app #fs-btn { display: none !important; }
   #touch .stick { width: 6.75rem; height: 6.75rem; }
   :root[data-input="touch"] #hud { left: 50%; right: auto; bottom: var(--by); transform: translateX(-50%); }
   #hud b { font-size: 2rem; }
+}
+
+/* from the seat or from behind: beside the vehicles (on a small screen under the chip, where the row of them goes) */
+#view-btn { width: var(--h); height: var(--h); padding: 0; justify-content: center; border-radius: .625rem; background: var(--paper); box-shadow: var(--shadow);
+  backdrop-filter: blur(.5rem); -webkit-backdrop-filter: blur(.5rem); touch-action: none; }
+#view-btn svg { width: 1.0625rem; height: 1.0625rem; }
+#view-btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* ---------------------------------------------------------------- the map of the city over the whole screen (ui/bigmap.ts) */
+#bigmap { position: fixed; inset: 0; z-index: 20; background: #1f2226; }
+#bigmap canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
+#bigmap canvas:active { cursor: grabbing; }
+#bigmap .tool { width: 2.5rem; height: 2.5rem; padding: 0; justify-content: center; border-radius: .75rem; background: var(--card); box-shadow: var(--shadow);
+  font-size: 1.25rem; font-weight: 600; }
+#bigmap .bm-close { position: absolute; top: calc(.75rem + var(--sat)); right: calc(var(--gx) + var(--sar)); }
+#bigmap .bm-zoom { position: absolute; right: calc(var(--gx) + var(--sar)); top: calc(4rem + var(--sat)); display: flex; flex-direction: column; gap: .375rem; }
+#bigmap .bm-bar { position: absolute; left: 50%; bottom: calc(2.25rem + var(--sab)); transform: translateX(-50%); display: none; align-items: center; gap: .75rem;
+  max-width: calc(100vw - 2 * var(--gx)); box-sizing: border-box; padding: .5rem .5rem .5rem 1rem; border-radius: 1rem; background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 .375rem 1.5rem rgba(0, 0, 0, .3); }
+#bigmap.marked .bm-bar, :root[data-input="pad"] #bigmap .bm-bar { display: flex; }
+#bigmap .bm-bar b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18rem; }
+#bigmap .seg { box-shadow: none; flex: none; }
+#bigmap .seg button { padding: .4375rem .6875rem; }
+#bigmap .bm-go { display: inline-flex; align-items: center; gap: .4375rem; flex: none; height: 2.375rem; padding: 0 1.125rem; border: 0; border-radius: .625rem; background: var(--accent);
+  color: #fff; font-weight: 650; font-size: .9375rem; white-space: nowrap; }
+#bigmap .bm-hint { position: absolute; left: 50%; bottom: calc(.5rem + var(--sab)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2 * var(--gx)); box-sizing: border-box;
+  margin: 0; padding: .25rem .75rem; border-radius: 1rem; text-align: center; font-size: .75rem; color: #fff; background: rgba(20, 24, 28, .66); pointer-events: none; }
+:root:not([data-input="pad"]) #bigmap.marked .bm-hint { display: none; }
+#bigmap .only-pad, :root[data-input="pad"] #bigmap .no-pad, :root[data-input="pad"] #bigmap .bm-zoom { display: none; }
+:root[data-input="pad"] #bigmap .only-pad { display: inline-flex; align-items: center; gap: .375rem; }
+#bigmap .only-pad .pk:not(:first-child) { margin-left: .5rem; }
+#bigmap .only-pad .pk + .pk { margin-left: 0; }
+#bigmap .bm-cross { display: none; position: absolute; left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; box-sizing: border-box; border-radius: 50%;
+  border: 3px solid var(--accent); box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; pointer-events: none; }
+:root[data-input="pad"] #bigmap .bm-cross { display: block; }
+body.bigmap-open #labels, body.bigmap-open #addr-pin, body.bigmap-open #me-pin, body.bigmap-open #sq-pin { visibility: hidden; }
+@media (max-width: 700px) {
+  #bigmap .bm-bar { left: var(--gx); right: var(--gx); transform: none; flex-wrap: wrap; padding: .625rem .75rem; gap: .5rem; }
+  #bigmap .bm-bar b { flex: 1 0 100%; max-width: 100%; }
+  #bigmap .seg { flex: 1; }
+  #bigmap .seg button { flex: 1; justify-content: center; }
+  #bigmap .seg span { display: none; }
 }

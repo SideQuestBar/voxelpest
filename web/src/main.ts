@@ -11,6 +11,7 @@ import { initOffline } from './offline';
 import { Car } from './controls/drive';
 import { Flyer } from './controls/fly';
 import { lampLit } from './controls/kit';
+import { outside } from './controls/seat';
 import { MapControls } from './controls/orbit';
 import { Walker } from './controls/walk';
 import { loadSeasons } from './engine/foliage';
@@ -43,12 +44,15 @@ import { Tutorial } from './ui/tutorial';
 import { FlyHud, NAME as AIR_NAME } from './ui/flyhud';
 import { AIRCRAFT, type AircraftKind } from './controls/aircraft';
 import { KINDS as VEHICLES, type VehicleKind } from './controls/vehicles';
-import { onSetting, setSetting, settings, type Instruments, type Settings } from './settings';
+import { onSetting, setSetting, settings, type Instruments, type MapTone, type Settings } from './settings';
 import { VR } from './vr';
 import { Multiplayer, multiplayerUrl, type Me } from './net/multiplayer';
 import { Players } from './ui/players';
 import { AUX } from './net/protocol';
 import { Feed } from './engine/feed';
+import { BigMap } from './ui/bigmap';
+import { Dash } from './ui/dash';
+import { MapSheet, type Spot } from './ui/mapsheet';
 import { Ui, type Mode } from './ui/ui';
 import { NAME as VEHICLE_NAME, VehiclePicker } from './ui/vehicles';
 import { $, clamp, isTouch } from './util';
@@ -243,17 +247,22 @@ function stepHour(d: number) {
 // Settings: the language, what shows over the picture, how the stick flies, VR's comfort
 const flip = (key: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings], label: () => string, show?: () => boolean): MenuRow =>
   ({ label, on: () => settings[key], press: () => setSetting(key, !settings[key]), show });
-const INSTR: Instruments[] = ['all', 'basic', 'off'];
+const INSTR: Instruments[] = ['all', 'basic', 'off'], TONES: MapTone[] = ['auto', 'light', 'dark'];
 function reNick() { if (net) { net.rename(); ui.setNick(net.name, net.colour); } }
 const settingRows: MenuRow[] = [
   { label: () => T().language, value: () => (lang() === 'hu' ? 'Magyar' : 'English'), step: () => setLang(lang() === 'hu' ? 'en' : 'hu') },
   flip('minimap', () => T().setMinimap),
   flip('northUp', () => T().setNorthUp),
+  { label: () => T().setMapTone, value: () => T().tone[settings.mapTone],
+    step: (d) => setSetting('mapTone', TONES[(TONES.indexOf(settings.mapTone) + d + TONES.length) % TONES.length]) },
   flip('names', () => T().names),
   flip('speed', () => T().setSpeed),
   { label: () => T().setInstruments, value: () => T().instr[settings.instruments],
     step: (d) => setSetting('instruments', INSTR[(INSTR.indexOf(settings.instruments) + d + INSTR.length) % INSTR.length]) },
   flip('invert', () => T().setInvert),
+  flip('seat', () => T().setSeat, () => !vr.on),
+  flip('droneCam', () => T().setDroneCam, () => !vr.on),
+  flip('vrSeat', () => T().setVrSeat, () => vr.supported),
   flip('others', () => T().setOthers, () => !!net),
   // this visitor's nickname among them; pressing draws another, with another colour
   { label: () => T().setNick, value: () => net?.name ?? '', press: reNick, step: reNick, show: () => !!net && settings.others },
@@ -264,6 +273,7 @@ const menu = new Menu(desktop, fs, {
   places: () => ui.placeKeys().map((k) => [k, viewName(meta.views[k])]),
   place: (k) => goView(k),
   bar: () => { track('bar', { from: 'menu' }); goBar(); },
+  map: () => bigmap.show(),
   help: () => { tutorial.show(mode); track('help', { tab: mode, from: 'menu' }); },
   about: () => ui.about(),
   rows: timeRows,
@@ -320,18 +330,61 @@ function goAddress(p: Place) {
 }
 const vehicles = new VehiclePicker(car, input, (text) => ui.toast(text));
 const flyHud = new FlyHud(flyer, input, (text) => ui.toast(text));
-// the minimap, with its compass; a click on it in map mode flies there, the view kept as it is
-const minimap = new Minimap(relief, meta, {
-  mode: () => mode,
-  go: (x, z) => {
-    const t = map.ctl.target, y = groundAt(x, z);
-    map.flyTo([camera.position.x - t.x + x, camera.position.y - t.y + y, camera.position.z - t.z + z], [x, y, z], 900, false);
-  },
-});
+const dash = new Dash(car, flyer, flyHud);
+// the minimap, with its compass; a click on it opens the map of the city over the whole screen (ui/bigmap.ts)
+const minimap = new Minimap(relief, meta, { open: () => bigmap.show() });
+const mapDots = () => (net?.active ? net.peers.dots(dots) : []);
+const mapYou = () => ({ x: mini.x, z: mini.z, heading: mini.heading, arrow: mini.arrow });
+const bigmap = new BigMap(new MapSheet(relief, meta), relief, { mode: () => mode, you: mapYou, dots: mapDots, go: (m, spot) => goSpot(m, spot) });
+// a spot chosen on it: the map flies over it (a place as its view has it), the others go to the nearest street, or
+// into the air above
+function goSpot(m: Mode, spot: Spot) {
+  track('bigmap-go', { mode: m });
+  const v = spot.view ? meta.views[spot.view] : undefined, h = here(), y = groundAt(spot.x, spot.z);
+  const heading = Math.atan2(spot.z - h.z, spot.x - h.x);
+  if (m !== 'map') { void setMode(m, v ? towards(v) : { x: spot.x, z: spot.z, heading }); return; }
+  const over: [V3, V3] = v ? [v.pos, v.target] : [[spot.x - Math.cos(heading) * 260, y + 210, spot.z - Math.sin(heading) * 260], [spot.x, y, spot.z]];
+  if (mode === 'map') { if (vr.on) vr.view(...over); else map.flyTo(...over); return; }
+  void setMode('map', { x: spot.x, z: spot.z, heading }).then(() => { if (mode === 'map') { if (vr.on) vr.view(...over); else map.flyTo(...over); } });
+}
+// driving and flying from the seat or from behind: one choice for a screen, one for a headset; the drone's on a screen
+// is its own, since it is flown from its camera unless told otherwise
+const seatKey = () => (vr.on ? 'vrSeat' : mode === 'fly' && flyer.kind === 'drone' ? 'droneCam' : 'seat');
+function setSeat(on: boolean) { setSetting(seatKey(), on); track('seat', { on, vr: vr.on }); }
+const viewBtn = $<HTMLButtonElement>('#view-btn');
+function seats() {
+  car.first = vr.on ? settings.vrSeat : settings.seat;
+  flyer.first = vr.on ? settings.vrSeat : flyer.kind === 'drone' ? settings.droneCam : settings.seat;
+  viewBtn.setAttribute('aria-pressed', String(settings[seatKey()]));
+}
+viewBtn.onclick = (e) => { setSeat(!settings[seatKey()]); if (e.detail) viewBtn.blur(); };
+const viewText = () => { viewBtn.title = T().viewBtn; viewBtn.setAttribute('aria-label', T().viewBtn); };
+onLang(viewText);
+viewText();
 // VR (vr.ts): the headset looks through its own camera in a rig that follows the modes
 const vr = new VR(renderer, scene, input, {
-  walker, car, flyer, ground: groundAt, bounds: [0, 0, meta.W * meta.vox, meta.D * meta.vox], minimap: minimap.canvas, kmh: () => car.kmh,
+  walker, car, flyer, dash, ground: groundAt, bounds: [0, 0, meta.W * meta.vox, meta.D * meta.vox], minimap: minimap.canvas, kmh: () => car.kmh,
+  labels: meta.labels, views: meta.views, clock: () => `${dayName(day)} · ${clock(hour)}`,
+  land: (x, z, heading) => { void setMode('walk', { x, z, heading }); },
+  menu: {
+    places: () => ui.placeKeys().map((k) => [k, viewName(meta.views[k])]),
+    place: (k) => goView(k),
+    bar: () => { track('bar', { from: 'vr' }); goBar(); },
+    mode: () => mode, setMode: (m) => { void setMode(m); },
+    vehicles: () => ({ items: VEHICLES.map((k) => [k, T()[VEHICLE_NAME[k]]] as [string, string]), current: mode === 'drive' ? car.kind : null,
+      choose: (k) => { vehicles.pick(k as VehicleKind); if (mode !== 'drive') void setMode('drive'); } }),
+    aircraft: () => ({ items: AIRCRAFT.map((k) => [k, T()[AIR_NAME[k]]] as [string, string]), current: mode === 'fly' ? flyer.kind : null,
+      choose: (k) => { flyHud.pick(k as AircraftKind); if (mode !== 'fly') void setMode('fly'); } }),
+    first: () => settings.vrSeat, setFirst: (on) => setSetting('vrSeat', on),
+    days: () => yearDays(), day: () => day, setDay: (d) => { manual(); setDay(d); trackSoon('date', dateData()); }, dayName: () => dayName(day, true),
+    hour: () => hour, setHour: (h) => { manual(); hour = h; ui.setHour(h); trackSoon('time', timeData()); }, clock: () => clock(hour),
+    weather: () => weather.kind, setWeather: (k) => { manual(); setWeather(k); track('weather', { weather: k }); }, snowy: () => snowy(day),
+    live: () => live.on, setLive: (on) => { setLive(on); track('live', { on }); },
+    settings: settingRows, sheet: new MapSheet(relief, meta), you: mapYou, dots: mapDots, go: (m, spot) => goSpot(m, spot),
+    recentre: () => vr.recentre(), exit: () => vr.exit(),
+  },
 });
+ui.said = (text, secs) => { if (vr.on) vr.say(text, secs); };
 const vrBtn = $<HTMLButtonElement>('#vr-btn');
 let errWas = 0;
 vr.onChange = (on) => {
@@ -340,13 +393,12 @@ vr.onChange = (on) => {
   minimap.forced = on;
   // two pictures a frame: a little coarser while in the headset
   if (on) { errWas = tiles.err; tiles.err = Math.max(tiles.err, 2.9) * 1.25; } else if (errWas) { tiles.err = errWas; errWas = 0; fit(); }
-  if (on) { walker.unlock(); menu.close(); tutorial.close(); }
+  if (on) { walker.unlock(); menu.close(); tutorial.close(); bigmap.close(); }
   track('vr', { on });
 };
 async function toggleVr() {
   if (vr.on) { vr.exit(); return true; }
-  const h = here(), g = groundAt(h.x, h.z);
-  return vr.enter({ ...h, height: mode === 'map' ? Math.max(camera.position.y - g, 2) : 60 });
+  return vr.enter(camera.position, map.ctl.target);
 }
 vrBtn.onclick = () => { void toggleVr().then((ok) => { if (!ok) ui.toast(T().vrRefused); }); };
 
@@ -439,7 +491,8 @@ function goView(key: string) {
     void setMode(mode, towards(v));
     return;
   }
-  map.flyTo(v.pos, v.target);
+  if (vr.on) vr.view(v.pos, v.target);
+  else map.flyTo(v.pos, v.target);
 }
 
 function goLabel(l: Label) {
@@ -465,7 +518,8 @@ function goBar() {
   if (!meta.sidequest) return;
   if (mode === 'map') {
     const v = meta.views.sidequest;
-    if (v) map.flyTo(v.pos, v.target);
+    if (v && vr.on) vr.view(v.pos, v.target);
+    else if (v) map.flyTo(v.pos, v.target);
     return;
   }
   void setMode(mode, atBar(mode));
@@ -540,6 +594,7 @@ async function setMode(m: Mode, at?: At) {
   try {
     // every mode starts with a level camera, whatever the last one left: an aircraft banks the view with it
     camera.up.set(0, 1, 0);
+    outside(camera);
     if (m !== 'fly') { flyer.show(false, 0); flyHud.show(false); }
     if (m === 'map') {
       ui.hint(null);
@@ -698,8 +753,18 @@ function showPick() {
   else if (mode === 'fly') ui.setPick(flyer.kind, T()[AIR_NAME[flyer.kind]]);
   else ui.setPick(null);
 }
-function padButtons() {
+function padButtons(dt: number) {
   if (!input.pad.on) return;
+  if (vr.on) {
+    if (input.pressed(PAD.MENU)) vr.toggleMenu();
+    else if (input.pressed(PAD.RS) && !vr.menu.open && (mode === 'drive' || mode === 'fly')) setSeat(!settings.vrSeat);
+    return;
+  }
+  if (bigmap.open) {
+    bigmap.pad(input, dt);
+    input.mute();
+    return;
+  }
   if (menu.open) {
     menu.pad(input);
     input.mute();
@@ -714,6 +779,8 @@ function padButtons() {
   }
   if (input.pressed(PAD.VIEW)) void setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
   if (input.pressed(PAD.MENU)) menu.show();
+  if (input.pressed(PAD.UP)) bigmap.show();
+  if (input.pressed(PAD.RS) && (mode === 'drive' || mode === 'fly')) setSeat(!settings[seatKey()]);
 }
 addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement)?.tagName === 'INPUT' && (e.target as HTMLInputElement).type === 'text') return;
@@ -721,6 +788,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit2') void setMode('walk');
   if (e.code === 'Digit3') void setMode('drive');
   if (e.code === 'Digit4') void setMode('fly');
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu.open) return;
+  if (e.code === 'KeyM') bigmap.toggle();
+  if (e.code === 'KeyC' && (mode === 'drive' || mode === 'fly')) setSeat(!settings[seatKey()]);
 });
 function fit() {
   const w = app.clientWidth, h = app.clientHeight;
@@ -759,11 +829,13 @@ function frame(now: number) {
   profile.poll(input.pad);
   hints.set(mode, mode === 'drive' ? (car.kind === 'police' ? 'police' : '') : mode === 'fly' && (flyer.kind === 'drone' || flyer.kind === 'heli') ? 'rotor' : '');
   showPick();
-  padButtons();
+  padButtons(dt);
+  seats();
   // the sticks, triggers and buttons don't move the map or the vehicle behind the menu
   if (menu.open) input.mute();
   // and the game stands still behind it: nobody walks, drives or flies on (the picture, the sky and the weather go on)
-  const paused = menu.open && !vr.on;
+  const paused = vr.on ? vr.menu.open : menu.open || bigmap.open;
+  vr.busy = switching;
   let focus: THREE.Vector3, radius: number;
   vr.steer(dt, mode);
   if (mode === 'map' && vr.on) {
@@ -772,7 +844,7 @@ function frame(now: number) {
     radius = Math.max(150, vr.scale * 2.5);
     mini.x = at.x; mini.z = at.z; mini.heading = at.heading; mini.radius = clamp(vr.scale * 4, 250, 6500); mini.arrow = true;
   } else if (mode === 'map') {
-    map.update(dt);
+    if (!bigmap.open) map.update(dt);
     focus = map.ctl.target;
     radius = camera.position.distanceTo(focus) * 0.9;
     mini.x = focus.x; mini.z = focus.z; mini.heading = Math.atan2(focus.z - camera.position.z, focus.x - camera.position.x);
@@ -809,7 +881,11 @@ function frame(now: number) {
   const view = vr.on ? vr.eye : camera;
   // the others: told where this visitor is now, and placed where they are
   if (net?.active) net.frame(now, dt, tellMe(), sky.night, view.position);
+  // light by day, dark once the sun is well down (and not to and fro about the moment)
+  relief.setTheme(settings.mapTone !== 'auto' ? settings.mapTone : sky.night > (relief.theme === 'dark' ? 0.02 : 0.12) ? 'dark' : 'light');
   minimap.update(mini, net?.active ? net.peers.dots(dots) : undefined);
+  bigmap.update();
+  if (vr.on ? mode === 'drive' || mode === 'fly' : (mode === 'drive' && car.first) || (mode === 'fly' && flyer.first && flyer.kind !== 'drone')) dash.update(now, mode === 'drive' ? 'drive' : 'fly');
   tiles.setCull(!(vr.on && vr.rig.scale.x > 1.01));
   tiles.update(view, vr.on ? vr.viewH : vh);
   if (live.on) liveClock();
@@ -828,7 +904,7 @@ function frame(now: number) {
   const cm = camera.matrixWorld.elements;
   for (let i = 0; i < 16; i++) if (cm[i] !== drawn.cam[i]) { drawn.cam[i] = cm[i]; moved = true; }
   sky.dome.position.copy(view.position);
-  labels.update(camera, vw, vh, mode === 'map' ? 1 : 0.3);
+  labels.update(camera, vw, vh, mode === 'map' ? 1 : 0.3, (mode === 'drive' && car.first) || (mode === 'fly' && flyer.first && !flyer.fpv) ? vh * 0.58 : vh);
   promo.update(camera, vw, vh);
   locate.update(camera, vw, vh);
   pin.update(camera, vw, vh);
@@ -840,7 +916,7 @@ function frame(now: number) {
     drawn.at = now;
     draw();
   }
-  if (mode === 'fly') flyHud.draw();
+  if (mode === 'fly' && !vr.on) flyHud.draw();
   stats?.frame(now, renderer.info, tiles, ` · lite ${lite.level}` + (net?.online ? `\nnet ${net.online} online · ${net.peers.all.size} near · ${net.peers.lag.toFixed(0)} ms behind` : '') + (lite.crashed ? `\nlast start died after ${lite.crashed.secs} s: ${lite.crashed.mode}, ${lite.crashed.mb} MB` : ''));
   if (!shown && tiles.shown > 0 && tiles.loading < 4) {
     shown = true;
@@ -882,7 +958,7 @@ window.__three = {
   renderer, scene, camera, tiles, world, sky, car, walker, vehicles, flyer, flyHud, vr, relief, minimap, settings, setSetting,
   lod: { get loading() { return tiles.loading; }, get shown() { return tiles.shown; }, update: () => tiles.update(camera, vh, true) },
   render: draw,
-  setMode, goBar, frame, map, tutorial, menu, streetSpot, groundLoaded, look, net, profile,
+  setMode, goBar, frame, bigmap, map, tutorial, menu, streetSpot, groundLoaded, look, net, profile,
   jump: (k: string) => { const v = meta.views[k]; if (v) map.jump(v.pos, v.target); },
   weather, live,
   setHour: (h: number) => { manual(); hour = h; ui.setHour(h); },

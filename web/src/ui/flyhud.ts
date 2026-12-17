@@ -9,7 +9,7 @@ import { AIRCRAFT, saveAircraft, startAircraft, type AircraftKind } from '../con
 import type { Flyer, Telemetry } from '../controls/fly';
 import { PAD, type Input } from '../controls/input';
 import { onLang, T } from '../i18n';
-import { onSetting, settings } from '../settings';
+import { onSetting, settings, type Instruments } from '../settings';
 import { $ } from '../util';
 
 export const NAME = { drone: 'aDrone', plane: 'aPlane', heli: 'aHeli', jet: 'aJet' } as const;
@@ -119,15 +119,40 @@ export class FlyHud {
     const g = this.g;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0, now - this.last));
+    const now = performance.now() / 1000, t = this.lag(now);
+    if (t.kind === 'drone') { this.setDock(0); this.osd(g, w, h, t); }
+    // in the pilot's seat the dashboard has the dials (where the screen is big enough to read them)
+    else this.panel(g, w, h, t, dpr, now, this.flyer.first && w >= 900 && h > 500 ? 'off' : settings.instruments);
+  }
+
+  // the same for a texture (ui/dash.ts): the whole row of instruments, or the drone's OSD, filling w × h
+  board(g: Ctx, w: number, h: number) {
+    const now = performance.now() / 1000, t = this.lag(now), { inset, scale } = this;
+    this.inset = { top: 0, right: 0, left: 0, bottom: 12, side: 0 };
+    if (t.kind === 'drone') this.osd(g, w, h, t);
+    else {
+      // the panel draws itself at the bottom of a page: a tall one, of which only the foot is seen
+      const H = 1000;
+      this.scale = h / 2.5 / 54; this.inset.bottom = 2; this.off = true;
+      g.save(); g.translate(0, h - H);
+      this.panel(g, w, H, t, 1, now, 'all');
+      g.restore();
+      this.off = false;
+      const tt = T(), warn = t.crashed ? tt.crashed : t.stall ? tt.stall : t.ground ? tt.onGround : t.brake > 0.5 ? tt.airbrake : '';
+      if (warn) this.plate(g, warn, w / 2, h * 0.14, h * 0.2, t.crashed || t.stall);
+    }
+    this.inset = inset; this.scale = scale;
+  }
+  private off = false;    // drawing for a texture: the page's layout is not told
+
+  // the telemetry, and the needles' lag: the vertical speed's is the longest, as on a real one
+  private lag(now: number) {
+    const dt = Math.min(0.1, Math.max(0, now - this.last)), t = this.flyer.telemetry();
     this.last = now;
-    const t = this.flyer.telemetry();
-    // the needles' lag: the vertical speed's is the longest, as on a real one
     const s = this.sm, ease = (k: keyof typeof s, v: number, tau: number) => { s[k] += (v - s[k]) * (1 - Math.exp(-dt / tau)); };
     ease('speed', t.speed, 0.15); ease('vs', t.vs, 0.7); ease('rpm', t.rpm, 0.25); ease('torque', t.torque, 0.3);
     ease('turn', t.turn, 0.35); ease('slip', t.slip, 0.25); ease('alt', t.alt, 0.12);
-    if (t.kind === 'drone') { this.setDock(0); this.osd(g, w, h, t); }
-    else this.panel(g, w, h, t, dpr, now);
+    return t;
   }
 
   // ---------------------------------------------------------------- the FPV OSD
@@ -197,9 +222,8 @@ export class FlyHud {
   }
 
   // ---------------------------------------------------------------- the instrument panel
-  private panel(g: Ctx, w: number, h: number, t: Telemetry, dpr: number, now: number) {
+  private panel(g: Ctx, w: number, h: number, t: Telemetry, dpr: number, now: number, mode: Instruments) {
     const kind = t.kind as 'plane' | 'heli' | 'jet', all = PANEL[kind];
-    const mode = settings.instruments;
     const pick = (n: number) => all.filter((k) => FIRST.filter((f) => all.includes(f)).indexOf(k) < n);
     let set: Inst[] = mode === 'off' ? [] : mode === 'basic' ? pick(3) : w < 560 ? pick(4) : w < 800 ? pick(5) : all;
     // a landscape phone: no panel, bare dials in the bottom row, between the stick and the pedals, as many as fit
@@ -284,14 +308,20 @@ export class FlyHud {
     // the annunciators over the panel
     const tt = T();
     const warn = t.crashed ? tt.crashed : t.stall ? tt.stall : t.ground ? tt.onGround : t.brake > 0.5 ? tt.airbrake : '';
-    if (warn && (!t.stall || t.crashed || now % 0.5 < 0.32)) {
-      g.font = `800 ${Math.round(Math.max(11, r * 0.3))}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const tw = g.measureText(warn).width + r * 0.6, th = Math.max(18, r * 0.48), cy = y - r * 1.22 - th * 0.75;
-      g.fillStyle = t.crashed || t.stall ? '#c8231c' : 'rgba(30, 32, 35, 0.85)';
-      round(g, mid - tw / 2, cy - th / 2, tw, th, r * 0.08); g.fill();
-      g.strokeStyle = t.crashed || t.stall ? '#ff8a80' : 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.stroke();
-      g.fillStyle = '#ffffff'; g.fillText(warn, mid, cy + 1);
+    if (warn && !this.off && (!t.stall || t.crashed || now % 0.5 < 0.32)) {
+      const th = Math.max(18, r * 0.48);
+      this.plate(g, warn, mid, y - r * 1.22 - th * 0.75, th, t.crashed || t.stall);
     }
+  }
+
+  // a lit word, red when it matters
+  private plate(g: Ctx, text: string, x: number, y: number, h: number, red: boolean) {
+    g.font = `800 ${Math.round(h * 0.62)}px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(text).width + h * 1.2;
+    g.fillStyle = red ? '#c8231c' : 'rgba(30, 32, 35, 0.85)';
+    round(g, x - w / 2, y - h / 2, w, h, h * 0.17); g.fill();
+    g.strokeStyle = red ? '#ff8a80' : 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.stroke();
+    g.fillStyle = '#ffffff'; g.fillText(text, x, y + 1);
   }
 
   // The power bar: the throttle lever's place (the helicopter's and the drone's: how hard the rotor works), the
@@ -317,7 +347,7 @@ export class FlyHud {
 
   private setDock(px: number) {
     px = Math.round(px);
-    if (px === this.dock) return;
+    if (px === this.dock || this.off) return;
     this.dock = px;
     if (px) document.documentElement.style.setProperty('--dock', `${px}px`);
     else document.documentElement.style.removeProperty('--dock');

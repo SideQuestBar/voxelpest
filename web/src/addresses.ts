@@ -37,6 +37,8 @@ export function loadAddresses(): Promise<boolean> {
 }
 
 export const addressesReady = () => streets !== null;
+// the streets' names and middles, the longest (by house numbers) first: for the map from above (ui/mapsheet.ts)
+export const streetNames = () => [...(streets ?? [])].sort((a, b) => b.houses.length - a.houses.length).map(({ name, x, z }) => ({ name, x, z }));
 
 // how well a street's name answers the words typed: 0 no, else higher is better (the whole name, its start, any words)
 function score(s: Street, q: string[]) {

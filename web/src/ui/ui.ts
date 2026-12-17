@@ -44,6 +44,7 @@ export class Ui {
   private idleSince = 0;
   private lastTiles = '';
   about: () => void = () => {};
+  said: ((text: string | null, secs?: number) => void) | null = null;   // a headset shows it too (vr.ts)
 
   constructor(meta: Meta, private readonly on: UiHandlers) {
     this.views = Object.entries(meta.views).filter(([k]) => k !== 'sidequest');
@@ -192,6 +193,7 @@ export class Ui {
     const e = $('#toast');
     e.textContent = text;
     e.hidden = false;
+    this.said?.(text);
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => { e.hidden = true; }, 2200);
   }
@@ -275,5 +277,6 @@ export class Ui {
     const e = $('#hint');
     e.hidden = !text;
     if (text) e.innerHTML = esc(text);
+    this.said?.(text, 30);
   }
 }

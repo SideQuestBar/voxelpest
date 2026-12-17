@@ -8,14 +8,19 @@ import { MAT, type Meta } from '../meta';
 import { C } from './streets';
 import type { Tiles } from './tiles';
 
-// the minimap's tones
-export const TONE = { land: [58, 61, 66], block: [84, 88, 94], road: [158, 161, 165], track: [116, 119, 124], water: [70, 104, 134], green: [66, 96, 70] };
+// what a column is on the map, and the tones of each: dark for the night, light for the day
+const K = { NONE: 0, LAND: 1, BLOCK: 2, ROAD: 3, TRACK: 4, WATER: 5, GREEN: 6 };
+export type Theme = 'dark' | 'light';
+const TONES: Record<Theme, [number, number, number][]> = {
+  dark: [[0, 0, 0], [58, 61, 66], [84, 88, 94], [158, 161, 165], [116, 119, 124], [70, 104, 134], [66, 96, 70]],
+  light: [[0, 0, 0], [233, 229, 220], [205, 198, 186], [255, 255, 255], [178, 172, 163], [158, 197, 222], [190, 216, 174]],
+};
 
 async function gunzip(bytes: ArrayBuffer) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-interface Top { rgba: Uint8ClampedArray; ground: Uint8Array }
+interface Top { kinds: Uint8Array; ground: Uint8Array }
 
 export class Relief {
   readonly overview = document.createElement('canvas');
@@ -27,7 +32,10 @@ export class Relief {
   private readonly ground: Uint8Array;
   private readonly have: Uint8Array;   // which overview cells are in
   private readonly top: number;        // the coarsest level
-  private readonly fine = new Map<string, { cv: HTMLCanvasElement | null; t: number }>();
+  private readonly fine = new Map<string, { cv: HTMLCanvasElement | null; kinds: Uint8Array | null; t: number }>();
+  private readonly kinds: Uint8Array;  // the overview's
+  keep = 40;                           // finer tiles kept (the big map takes more)
+  theme: Theme = 'dark';
   private started = false;
   private readonly mats: Uint8Array;   // each palette entry's material
   classes: Uint8Array;                 // and its kind of surface (engine/streets.ts's `cls`; main.ts sets it)
@@ -41,11 +49,30 @@ export class Relief {
     this.overview.height = this.rows;
     this.ground = new Uint8Array(this.cols * this.rows);
     this.have = new Uint8Array(this.cols * this.rows);
+    this.kinds = new Uint8Array(this.cols * this.rows);
     this.mats = Uint8Array.from(meta.palette, (p) => p[3]);
     this.classes = Uint8Array.from(meta.palette, (p) => (p[3] === MAT.WATER ? C.WATER : C.PAVE));
   }
 
-  // a tile's columns from above: colours (N × N, RGBA) and the ground's bytes
+  // day or night tones: everything drawn so far is coloured again
+  setTheme(t: Theme) {
+    if (t === this.theme) return;
+    this.theme = t;
+    this.paint(this.overview, this.kinds, this.cols, this.rows);
+    for (const e of this.fine.values()) if (e.cv && e.kinds) this.paint(e.cv, e.kinds, this.tiles.N, this.tiles.N);
+    this.version++;
+  }
+
+  private paint(cv: HTMLCanvasElement, kinds: Uint8Array, w: number, h: number, x = 0, y = 0) {
+    const im = new ImageData(w, h), d = im.data, tones = TONES[this.theme];
+    for (let i = 0; i < w * h; i++) {
+      const k = kinds[i], t = tones[k];
+      if (k) { d[i * 4] = t[0]; d[i * 4 + 1] = t[1]; d[i * 4 + 2] = t[2]; d[i * 4 + 3] = 255; }
+    }
+    cv.getContext('2d')!.putImageData(im, x, y);
+  }
+
+  // a tile's columns from above: what each is (N × N) and the ground's bytes
   private async decode(s: number, tx: number, ty: number): Promise<Top | null> {
     const zipped = await this.tiles.raw(s, tx, ty);
     if (!zipped) return null;
@@ -58,42 +85,43 @@ export class Relief {
     // the rest of the ground. A column is a building (or a deck) if its top stands 3 m over the ground and isn't a
     // tree's; a road or a track if its top is one (a bridge's deck too); else what its ground is: so a street under
     // trees stays a street and a park a park
-    const rgba = new Uint8ClampedArray(N * N * 4), ground = new Uint8Array(N * N), cls = this.classes, mats = this.mats;
+    const kinds = new Uint8Array(N * N), ground = new Uint8Array(N * N), cls = this.classes, mats = this.mats;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = (y + 1) * S + (x + 1), o = (y * N + x) * 4, k0 = off[i], k1 = off[i + 1];
+      const i = (y + 1) * S + (x + 1), k0 = off[i], k1 = off[i + 1];
       ground[y * N + x] = gr[i];
       if (k1 === k0) continue;
       const top = runs[(k1 - 1) * 3 + 2], low = runs[k0 * 3 + 2], c = cls[top], m = mats[top];
       const h = (runs[(k1 - 1) * 3] + runs[(k1 - 1) * 3 + 1]) * s * this.meta.vox - gr[i];
-      let t = TONE.land;
-      if (c === C.WATER) t = TONE.water;
-      else if (c === C.ROAD || c === C.CYCLE) t = TONE.road;
-      else if (c === C.TRACK) t = TONE.track;
-      else if (h > 3 && m !== MAT.LEAF) t = TONE.block;
+      let t = K.LAND;
+      if (c === C.WATER) t = K.WATER;
+      else if (c === C.ROAD || c === C.CYCLE) t = K.ROAD;
+      else if (c === C.TRACK) t = K.TRACK;
+      else if (h > 3 && m !== MAT.LEAF) t = K.BLOCK;
       else {
         const g = m === MAT.LEAF ? cls[low] : c, gm = m === MAT.LEAF ? mats[low] : m;
-        t = g === C.WATER ? TONE.water : g === C.ROAD || g === C.CYCLE ? TONE.road : g === C.TRACK ? TONE.track
-          : gm === MAT.GRASS || gm === MAT.LEAF || (m === MAT.LEAF && g === C.SOFT) ? TONE.green : TONE.land;
+        t = g === C.WATER ? K.WATER : g === C.ROAD || g === C.CYCLE ? K.ROAD : g === C.TRACK ? K.TRACK
+          : gm === MAT.GRASS || gm === MAT.LEAF || (m === MAT.LEAF && g === C.SOFT) ? K.GREEN : K.LAND;
       }
-      rgba[o] = t[0]; rgba[o + 1] = t[1]; rgba[o + 2] = t[2]; rgba[o + 3] = 255;
+      kinds[y * N + x] = t;
     }
-    return { rgba, ground };
+    return { kinds, ground };
   }
 
   // the whole map at the coarsest level, a few tiles at a time; call once the map is up
   async load() {
     if (this.started) return;
     this.started = true;
-    const d = this.tiles.dims[this.top], N = this.tiles.N, g = this.overview.getContext('2d')!;
+    const d = this.tiles.dims[this.top], N = this.tiles.N;
     const todo: [number, number][] = [];
     for (let ty = 0; ty < d.ny; ty++) for (let tx = 0; tx < d.nx; tx++) todo.push([tx, ty]);
     const work = async () => {
       for (let job = todo.shift(); job; job = todo.shift()) {
         const [tx, ty] = job, t = await this.decode(this.top, tx, ty).catch(() => null);
         if (!t) continue;
-        g.putImageData(new ImageData(t.rgba as Uint8ClampedArray<ArrayBuffer>, N, N), tx * N, ty * N);
+        this.paint(this.overview, t.kinds, N, N, tx * N, ty * N);
         for (let y = 0; y < N && ty * N + y < this.rows; y++) for (let x = 0; x < N && tx * N + x < this.cols; x++) {
           const i = (ty * N + y) * this.cols + tx * N + x;
+          this.kinds[i] = t.kinds[y * N + x];
           this.ground[i] = t.ground[y * N + x];
           this.have[i] = 1;
         }
@@ -115,6 +143,9 @@ export class Relief {
     return top * (1 - ay) + bot * ay;
   }
 
+  // whether a tile has been asked for already
+  has(s: number, tx: number, ty: number) { return this.fine.has(`${s}/${tx}_${ty}`); }
+
   // a tile of level s from above (N × N pixels of s × vox metres), or null while it is on its way
   tile(s: number, tx: number, ty: number): HTMLCanvasElement | null {
     const d = this.tiles.dims[s];
@@ -122,19 +153,20 @@ export class Relief {
     const key = `${s}/${tx}_${ty}`, now = performance.now();
     let e = this.fine.get(key);
     if (!e) {
-      e = { cv: null, t: now };
+      e = { cv: null, kinds: null, t: now };
       this.fine.set(key, e);
       const slot = e, N = this.tiles.N;
       void this.decode(s, tx, ty).then((t) => {
         if (!t || !this.fine.has(key)) return;
         const cv = document.createElement('canvas');
         cv.width = cv.height = N;
-        cv.getContext('2d')!.putImageData(new ImageData(t.rgba as Uint8ClampedArray<ArrayBuffer>, N, N), 0, 0);
+        slot.kinds = t.kinds;
+        this.paint(cv, t.kinds, N, N);
         slot.cv = cv;
         this.version++;
       }, () => { this.fine.delete(key); });
-      if (this.fine.size > 40) {  // the least recently drawn go
-        const old = [...this.fine.entries()].sort((a, b) => a[1].t - b[1].t).slice(0, this.fine.size - 32);
+      if (this.fine.size > this.keep) {  // the least recently drawn go
+        const old = [...this.fine.entries()].sort((a, b) => a[1].t - b[1].t).slice(0, this.fine.size - Math.floor(this.keep * 0.8));
         for (const [k] of old) this.fine.delete(k);
       }
     }
