@@ -18,8 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer: the minimap and the big map are light by day and dark at night (Settings > Map colours keeps one of them).
 - Viewer: tricks in the air: a roll, a loop, the fighter's cobra, the drone's flips, the helicopter's pirouette (X with
   a direction, A with the stick on a controller, or A / D twice for a roll).
-- Viewer: stunts are named and counted: low passes, gaps between houses, bridges flown under, rolls and loops;
-  different ones in a row make a run, a crash loses it, and the best is kept (Settings > Flying: stunts).
 - Viewer: flying has sound, made in the browser: engines, wind, afterburner, stall horn, knocks and splashes (N, the
   button beside the aircraft, or the settings switch it off).
 - Viewer: vapour off the wing tips in hard turns, spray over the river, dust under the helicopter, sparks and fire.

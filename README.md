@@ -66,8 +66,7 @@ or the level they had. The helicopter and the drone go where the stick is pushed
 and stop and hover when you let go; Space / Shift climb and sink.
 
 **Tricks**: A or D twice is a roll; X with a direction held is a roll, a loop, the fighter's cobra, the drone's flips or
-the helicopter's pirouette. Fly low over the roofs or the river, between houses or under the bridges: each is counted,
-and different ones in a row make a run that a crash loses.
+the helicopter's pirouette.
 
 They lift themselves over what is ahead, or duck under a bridge (Settings can turn that off), skip off the river and
 scrape along a wall met at a slant. Only hitting something hard or square on is a crash, and a second later you are back
