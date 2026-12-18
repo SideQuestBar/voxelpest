@@ -583,12 +583,13 @@ body[data-mode="drive"] #vehicles, body[data-mode="fly"] #aircraft { display: fl
 .pk.round { width: 1.5rem; padding: 0; border: 0; }
 :root[data-input="pad"] .pk { display: inline-flex; }
 #padhints { display: none; position: fixed; z-index: 3; right: calc(var(--gx) + var(--sar)); bottom: calc(var(--gx) + var(--sab));
-  max-width: min(40rem, 48vw); flex-wrap: wrap; justify-content: flex-end; gap: .375rem .4375rem; color: #fff; font-size: .8125rem; font-weight: 600;
+  grid-template-columns: auto auto; gap: .375rem; color: #fff; font-size: .8125rem; font-weight: 600;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .75); pointer-events: none; }
 #padhints span { display: inline-flex; align-items: center; gap: .375rem; padding: .1875rem .625rem .1875rem .1875rem; border-radius: 1rem;
   background: rgba(20, 24, 28, .5); white-space: nowrap; }
+#padhints span.gap { visibility: hidden; }
 #padhints i { font-style: normal; font-weight: 500; opacity: .8; margin: 0 -.125rem; }
-:root[data-input="pad"] #padhints { display: flex; }
+:root[data-input="pad"] #padhints:not(.off) { display: grid; }
 
 /* the minimap: a round glass frame like the chips', the compass on its rim. Bottom left with a mouse or a
    controller; on touch screens under the tools (--mm: the room it takes there, for what stands beside it) */
@@ -610,7 +611,7 @@ body[data-mode="drive"] #vehicles, body[data-mode="fly"] #aircraft { display: fl
 body[data-mode="fly"] #padhints { bottom: calc(var(--gx) + var(--dock, 0px) + var(--sab)); }
 
 #hud { right: calc(var(--gx) + .25rem + var(--sar)); bottom: calc(2rem + var(--sab)); }
-:root[data-input="pad"] #hud { bottom: calc(var(--gx) + 5.25rem + var(--sab)); }
+:root[data-input="pad"] #hud { bottom: calc(var(--gx) + var(--hints, 0px) + 1rem + var(--sab)); }
 #hud b { font-size: 3rem; }
 #toast { top: calc(.75rem + var(--sat) + 2 * var(--h) + 1.25rem); }
 #fps { top: calc(.75rem + var(--sat) + var(--h) + .5rem); }
@@ -763,6 +764,12 @@ body.in-app #fs-btn { display: none !important; }
 #bigmap .bm-cross { display: none; position: absolute; left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; box-sizing: border-box; border-radius: 50%;
   border: 3px solid var(--accent); box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; pointer-events: none; }
 :root[data-input="pad"] #bigmap .bm-cross { display: block; }
+/* the name under the cross, centred on it: it changes as the map moves, and nothing else moves with it */
+#bigmap .bm-here { display: none; position: absolute; left: 50%; top: calc(50% + 1.25rem); transform: translateX(-50%); max-width: min(24rem, calc(100vw - 2 * var(--gx)));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .3125rem .75rem; border-radius: .75rem; background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .25); font-size: 1rem; pointer-events: none; }
+:root[data-input="pad"] #bigmap .bm-here { display: block; }
+:root[data-input="pad"] #bigmap .bm-bar b { display: none; }
 body.bigmap-open #labels, body.bigmap-open #addr-pin, body.bigmap-open #me-pin, body.bigmap-open #sq-pin { visibility: hidden; }
 @media (max-width: 700px) {
   #bigmap .bm-bar { left: var(--gx); right: var(--gx); transform: none; flex-wrap: wrap; padding: .625rem .75rem; gap: .5rem; }

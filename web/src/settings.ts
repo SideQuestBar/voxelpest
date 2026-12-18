@@ -1,7 +1,8 @@
 // What the visitor chose to see and how to steer, kept on this device (localStorage, one JSON under voxelpest-settings):
 // the minimap and whether north stays up on it, place names, the speedometer, how many flight instruments, the pitch
-// stick's direction, VR's comfort options, and whether to be among the other visitors. The menu's Settings page (ui/menu.ts, rows from main.ts) changes them;
-// whoever shows something listens with onSetting.
+// stick's direction, VR's comfort options, whether to be among the other visitors, and the controller's hints. The menu's Settings page (ui/menu.ts, rows from main.ts) changes them;
+// whoever shows something listens with onSetting. A few can also be given in the address (QUERY: ?hints=0), for this
+// visit only: they are not saved unless changed in the menu.
 import { storage } from './util';
 
 export type Instruments = 'all' | 'basic' | 'off';
@@ -23,10 +24,13 @@ export interface Settings {
   snapTurn: boolean;         // VR: the right stick turns in steps
   vignette: boolean;         // VR: the view narrows while the world turns or speeds up
   others: boolean;           // other people: seen, and seeing this visitor (net/multiplayer.ts)
+  hints: boolean;            // with a controller: what its buttons do, in the bottom right corner (ui/padhints.ts)
 }
 
 const KEY = 'voxelpest-settings';
-const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', assist: true, sound: true, invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, others: true };
+const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', assist: true, sound: true, invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, others: true, hints: true };
+// the settings the address can give, as ?key=1 / 0 (true, on / false, off): a desktop app's argument is one too
+const QUERY: (keyof Settings)[] = ['hints'];
 
 function load(): Settings {
   const out = { ...DEFAULTS };
@@ -41,7 +45,18 @@ function load(): Settings {
   return out;
 }
 
-const current = load();
+function fromQuery(): Partial<Settings> {
+  const out: Record<string, boolean> = {}, q = new URLSearchParams(location.search);
+  for (const k of QUERY) {
+    const v = q.get(k)?.toLowerCase();
+    if (v && ['1', 'true', 'on', 'yes'].includes(v)) out[k] = true;
+    else if (v && ['0', 'false', 'off', 'no'].includes(v)) out[k] = false;
+  }
+  return out;
+}
+
+const saved = load();   // what is kept on the device
+const current: Settings = { ...saved, ...fromQuery() };
 const listeners: ((s: Settings, key: keyof Settings) => void)[] = [];
 
 export const settings: Readonly<Settings> = current;
@@ -49,7 +64,8 @@ export const settings: Readonly<Settings> = current;
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
   if (current[key] === value) return;
   current[key] = value;
-  storage(KEY, JSON.stringify(current));
+  saved[key] = value;
+  storage(KEY, JSON.stringify(saved));
   for (const f of listeners) f(current, key);
 }
 

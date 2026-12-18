@@ -214,10 +214,12 @@ function liveClock() {
   }
 }
 const labels = new Labels($('#labels'), meta.labels, (l) => goLabel(l));
+const hints = new PadHints();
 // what the settings switch on and off (settings.ts; the minimap and the instruments listen for themselves)
 function applySettings() {
   labels.on = settings.names;
   document.body.classList.toggle('no-speed', !settings.speed);
+  hints.on = settings.hints;
 }
 onSetting((_, key) => { applySettings(); track('setting', { key, on: settings[key] === true || settings[key] === 'all' }); });
 applySettings();
@@ -259,6 +261,7 @@ const settingRows: MenuRow[] = [
     step: (d) => setSetting('mapTone', TONES[(TONES.indexOf(settings.mapTone) + d + TONES.length) % TONES.length]) },
   flip('names', () => T().names),
   flip('speed', () => T().setSpeed),
+  flip('hints', () => T().setHints, () => input.pad.on),
   { label: () => T().setInstruments, value: () => T().instr[settings.instruments],
     step: (d) => setSetting('instruments', INSTR[(INSTR.indexOf(settings.instruments) + d + INSTR.length) % INSTR.length]) },
   flip('assist', () => T().setAssist),
@@ -735,7 +738,6 @@ const cursor = padCursor();
 // names its buttons
 const room = { key: '', at: 0 };
 const profile = inputProfile(() => { room.key = ''; redraw = true; });
-const hints = new PadHints();
 // The room the page's pieces take round the flight instruments and the drone's OSD, measured when the layout may have
 // changed (and once a second: a card opening, the language)
 function measure(now: number) {

@@ -1,6 +1,7 @@
 // With a controller in the hands (ui/profile.ts) the page names its buttons: View beside the modes, LB and RB at the
 // ends of the vehicles or aircraft, Menu on the menu's button (index.html's .pk marks), and in the bottom right corner
-// what the sticks, triggers and buttons do in this mode. The help box has the whole list.
+// what the sticks, triggers and buttons do in this mode, two to a row (Settings > Controller hints, or ?hints=0, turn
+// them off). The help box has the whole list. Their height is --hints on the root: the speedometer stands over them.
 import { onLang, T } from '../i18n';
 import { $ } from '../util';
 import type { Mode } from './ui';
@@ -19,13 +20,22 @@ export class PadHints {
   private key = '';
   private mode: Mode = 'map';
   private extra = '';
+  private shown = true;
 
   constructor() {
+    new ResizeObserver(() => {
+      const h = this.root.offsetHeight;
+      if (h) document.documentElement.style.setProperty('--hints', `${h}px`);
+      else document.documentElement.style.removeProperty('--hints');
+    }).observe(this.root);
     for (const k of ['view', 'menu', 'lb', 'rb'] as const) {
       for (const e of document.querySelectorAll(`.pk-${k}`)) e.innerHTML = k in ICON ? ICON[k as 'view'] : k.toUpperCase();
     }
     onLang(() => { this.key = ''; this.set(this.mode, this.extra); });
   }
+
+  get on() { return this.shown; }
+  set on(v: boolean) { this.shown = v; this.root.classList.toggle('off', !v); }
 
   // extra: 'police' (the blue lights) when driving, 'rotor' (a drone or a helicopter: the triggers climb) when flying
   set(mode: Mode, extra = '') {
@@ -40,6 +50,8 @@ export class PadHints {
           : [one(['LS'], p.steer), one(['LT', 'RT'], extra === 'rotor' ? p.climb : p.throttle), one(['A'], p.trick), one(['RS'], p.look), one(['Y'], p.air)];
     if (mode === 'drive' || mode === 'fly') rows.push(one(['R3'], p.view));
     rows.push(one(['up'], p.map));
+    // two columns filled from the bottom right: an odd one out leaves its gap at the top left, away from the corner
+    if (rows.length % 2) rows.unshift('<span class="gap"></span>');
     this.root.innerHTML = rows.join('');
   }
 }

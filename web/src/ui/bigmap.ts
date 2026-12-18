@@ -2,7 +2,8 @@
 // on a controller, or the menu. Drag and scroll (or pinch) it; a click puts a pin down, on a place's name if there is
 // one under it, and the bar at the bottom goes there: over the map, on foot, driving or flying. A double click goes at
 // once, the way you are moving now. With a controller the left stick moves it under a cross in the middle, the
-// triggers zoom, A goes, X picks another way of going, B closes it. Whoever drives or flies waits meanwhile.
+// triggers zoom, A goes, X picks another way of going, B closes it; the name of what is under the cross stands under
+// it (in the bar it moved the whole bar, centred, at every change). Whoever drives or flies waits meanwhile.
 import { track } from '../analytics';
 import { PAD, type Input } from '../controls/input';
 import { onLang, T } from '../i18n';
@@ -20,7 +21,7 @@ export interface BigMapHost {
 const MODES: Mode[] = ['map', 'walk', 'drive', 'fly'];
 
 export class BigMap {
-  private readonly root = h('div', { id: 'bigmap', role: 'dialog', 'aria-modal': 'true', hidden: '' }, `<canvas tabindex="0"></canvas><i class="bm-cross" aria-hidden="true"></i>
+  private readonly root = h('div', { id: 'bigmap', role: 'dialog', 'aria-modal': 'true', hidden: '' }, `<canvas tabindex="0"></canvas><i class="bm-cross" aria-hidden="true"></i><b class="bm-here" aria-live="polite"></b>
     <button class="bm-close tool square" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <div class="bm-zoom"><button class="tool square" type="button" data-z="0.6">+</button><button class="tool square" type="button" data-z="1.667">−</button></div>
     <div class="bm-bar"><b></b><div class="seg" role="group"></div><button class="bm-go primary" type="button"></button></div><p class="bm-hint"></p>`);
@@ -74,6 +75,7 @@ export class BigMap {
     document.body.classList.add('bigmap-open');
     this.dirty = true;
     this.text();
+    this.here();
     this.canvas.focus({ preventScroll: true });
     track('bigmap');
   }
@@ -88,6 +90,7 @@ export class BigMap {
   toggle() { if (this.open) this.close(); else this.show(); }
 
   private text() {
+    if (this.open) this.here();
     const t = T(), name: Record<Mode, string> = { map: t.modeMap, walk: t.modeWalk, drive: t.modeDrive, fly: t.modeFly };
     this.root.setAttribute('aria-label', t.bigMap);
     $('.bm-close', this.root).title = t.close;
@@ -166,7 +169,13 @@ export class BigMap {
     const v = 900 * dt, z = p.lt - p.rt + (p.held[PAD.LB] ? 1 : 0) - (p.held[PAD.RB] ? 1 : 0);
     if (p.lx || p.ly) { this.sheet.shift(-p.lx * Math.abs(p.lx) * v, -p.ly * Math.abs(p.ly) * v); this.dirty = true; }
     if (z) { this.sheet.zoom(Math.exp(z * 1.8 * dt)); this.dirty = true; }
-    if (p.lx || p.ly || z) { const s = this.sheet.pick(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, 8); $('.bm-bar b', this.root).textContent = s?.name || T().bmSpot; }
+    if (p.lx || p.ly || z) this.here();
+  }
+
+  // what is under the cross (a controller's)
+  private here() {
+    const s = this.sheet.pick(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, 8), el = $('.bm-here', this.root), t = s?.name || T().bmSpot;
+    if (el.textContent !== t) el.textContent = t;
   }
 
   // drawn when something on it changed
