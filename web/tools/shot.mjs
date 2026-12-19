@@ -25,6 +25,9 @@ const url = await page.evaluate(() => {
   const t = window.__three;
   t.lod?.update(true);
   t.render();
+  // toDataURL can read the frame before the GPU has drawn it all (headless Chromium on NVIDIA: half the shots came
+  // back as the sky alone, while the page itself showed the city); finish() waits for it
+  t.renderer.getContext().finish();
   return t.renderer.domElement.toDataURL('image/png');
 });
 await Bun.write(out, Buffer.from(url.split(',')[1], 'base64'));

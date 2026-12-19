@@ -669,7 +669,7 @@ Capacitor 9 (Dec 2026; Tauri was weighed: it compiles the frontend into the bina
 - **Memory**: the full build peaked near 5 GB on the 4.6 km map and takes ~13 GB (a bench too: the prelude is the whole map's) and an hour or more on the 9.6 × 8.6 km one; a container with 7 GB OOM-kills it if headless Chromium (SwiftShader)
   runs at the same time. Don't render screenshots during a full build.
 - Screenshots in a cloud container run in SwiftShader: minutes each. Use `shadow=1024` and a small viewport.
-  `tools/shot.mjs` renders synchronously before reading the canvas. Every new three.js program (and a change in the
+  `tools/shot.mjs` renders synchronously before reading the canvas, and calls `gl.finish()` first: in headless Chromium on the NVIDIA laptop `toDataURL` right after `render()` read an unfinished frame in about half the runs (the sky alone, drawn first; the page itself showed the city, and readPixels or finish() before it fixed it). Anything else that reads the canvas in a test does the same. Every new three.js program (and a change in the
   light count, the sun setting or rising, recompiles them all) holds SwiftShader's GPU process for a minute or more
   when other jobs load the CPU: `page.screenshot` and even `page.goto` then time out. Keep browser tests in daylight
   unless night is the point, and wait for two animation frames before a screenshot. Playwright from Node: `require('playwright')` in a
