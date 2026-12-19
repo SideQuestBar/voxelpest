@@ -39,7 +39,7 @@ jobs:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       # the script wants a settings file: an empty one, so that the environment below is all there is
       - name: Publish

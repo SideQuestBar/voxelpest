@@ -49,7 +49,7 @@ jobs:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -121,7 +121,7 @@ jobs:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       # signing, when the team and its certificate are there: the certificate into a keychain of this run's own, the
       # App Store Connect key for Xcode to fetch the provisioning profile with

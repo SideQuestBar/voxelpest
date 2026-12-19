@@ -7,11 +7,9 @@
     "start": "bun server.ts",
     "dev": "bun --watch server.ts",
     "build": "bun build server.ts --target=bun --minify-syntax --outfile=../build/multiplayer/server.js",
-    "check": "tsc --noEmit -p .",
     "test": "bun test"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0"
   }
 }

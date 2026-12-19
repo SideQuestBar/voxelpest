@@ -113,7 +113,7 @@ multiplayer() {
     case "${1:-run}" in
         run) shift || true; cd multiplayer && exec bun --watch server.ts "$@" ;;
         build) (cd multiplayer && bun run build); say "multiplayer server: build/multiplayer/server.js (bun build/multiplayer/server.js)" ;;
-        test) cd multiplayer && bun run check && exec bun test ;;
+        test) cd multiplayer && bun check && exec bun test ;;
         *) die "./bv multiplayer [build | test]" ;;
     esac
 }
@@ -398,7 +398,7 @@ case "$cmd" in
           cd web && VITE_MINECRAFT="${MINECRAFT:-}" VITE_MC_ADDRESS="${MC_ADDRESS:-}" VITE_MC_STATUS="${MC_STATUS_URL:-}" \
               VITE_BAR_URL="${BAR_URL:-}" VITE_SITE_URL="${WEB_DOMAIN:+https://$WEB_DOMAIN}" VITE_UMAMI_URL="${UMAMI_URL:-}" VITE_UMAMI_ID="${UMAMI_ID:-}" \
               VITE_MULTIPLAYER_URL="${MULTIPLAYER_URL:-}" exec bun run build ;;
-    check) web_deps; cd web && bun run check && exec bun test ;;
+    check) web_deps; cd web && bun check && exec bun test ;;
     publish-web) unpack; exec bash scripts/publish_web.sh "$@" ;;
     desktop) desktop "$@" ;;
     mobile) mobile "$@" ;;

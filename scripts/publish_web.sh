@@ -66,8 +66,8 @@ step "done: https://$PROJECT.pages.dev"
 # WEB_DOMAIN only names the domain: it serves the site once it is attached to the project in the dashboard. Until
 # then a DNS record of its own answers there (an older page from the cache, then 404s for its scripts).
 if [ -n "${WEB_DOMAIN:-}" ]; then
-    DOMAINS=$(node -e 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")).find(p => p["Project Name"] === process.argv[1]);
-                      console.log(p ? p["Project Domains"] : "")' "$PROJECT" <<<"$PROJECTS")
+    DOMAINS=$(bun -e 'const p = (await Bun.stdin.json()).find((p) => p["Project Name"] === process.argv[1]);
+                     console.log(p ? p["Project Domains"] : "")' "$PROJECT" <<<"$PROJECTS")
     if grep -Fqx "$WEB_DOMAIN" <<<"${DOMAINS//, /$'\n'}"; then
         echo "  and https://$WEB_DOMAIN"
     else

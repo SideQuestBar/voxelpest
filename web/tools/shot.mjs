@@ -1,13 +1,12 @@
-// usage: node tools/shot.mjs out.png [query] [w] [h]    (dev server running: bun run dev, or URL=...)
-// needs Playwright: bun add -d playwright && bunx playwright install chromium
+// usage: bun tools/shot.mjs out.png [query] [w] [h]    (dev server running: bun run dev, or URL=...)
+// needs Playwright: bun add -d playwright && bunx playwright install chromium (or CHROMIUM=/usr/bin/chromium)
 // Waits until the viewer has loaded and every tile the view wants is meshed, then saves the canvas.
 // SWIFTSHADER=1 renders in software (no GPU; slow: add shadow=2048 to the query).
-import fs from 'node:fs';
 import { chromium } from 'playwright';
 
 const [out = 'shot.png', q = '', w = 1600, h = 1000] = process.argv.slice(2);
 const args = process.env.SWIFTSHADER ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : ['--enable-gpu', '--use-angle=default'];
-const browser = await chromium.launch({ args: [...args, '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: [...args, '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.type(), m.text().slice(0, 300)); });
 page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url()); });
@@ -28,6 +27,6 @@ const url = await page.evaluate(() => {
   t.render();
   return t.renderer.domElement.toDataURL('image/png');
 });
-fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
+await Bun.write(out, Buffer.from(url.split(',')[1], 'base64'));
 console.log(out, 'in', Date.now() - t0, 'ms,', await page.evaluate(() => window.__three.lod?.shown), 'tiles shown');
 await browser.close();

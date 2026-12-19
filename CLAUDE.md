@@ -19,7 +19,7 @@ Docker for the web. The web one also runs from GitHub Actions
 (`.github/workflows/deploy-web.yml`) on a version tag (`v*`, the one that releases the desktop app) or by hand: the
 same `./bv publish-web` with an empty settings file and the settings in its environment, from the repository's Actions
 variables (web.env's names; unset ones take the defaults) and the secret `CLOUDFLARE_API_TOKEN`. The Minecraft server is
-only reachable over Tailscale and is published by hand. JavaScript packages and scripts are Bun's (`bun.lock` in `web/` and `desktop/`; Node is still what Vite, electron-builder and wrangler run on). Underneath:
+only reachable over Tailscale and is published by hand. JavaScript packages and scripts are Bun's, 1.5 or later (`bun.lock` in `web/` and `desktop/`; Node is still what Vite, electron-builder and wrangler run on). Type-checking is `bun check` (Bun's own TypeScript, reads tsconfig.json; no `typescript` package, and no `check` script: one would shadow the built-in); only `mobile/` keeps `typescript`, which Capacitor's CLI needs to read `capacitor.config.ts`. Underneath:
 
 ```
 sh scripts/build_data.sh                               # fetch (cached in data/raw) + prep + voxelize, 1-1.7 h, ~13 GB
@@ -29,8 +29,8 @@ uv run python scripts/preview.py data/debug/bench_parliament.npy out.png --az 22
 uv run python scripts/elevation.py data/debug/bench_margit.npy out.png --at 2379.6,680.6 --ang 0.6849 --u=-260:20 --v=-60:60
 NOTILES=1 ...                                          # everything up to the tile export
 cd web && bun install && bun run dev                  # viewer on http://localhost:5173
-cd web && node tools/shot.mjs out.png "view=parliament&hour=14"   # screenshot (Playwright; SWIFTSHADER=1 without a GPU)
-cd web && bunx tsc --noEmit -p .                       # type-check the viewer
+cd web && bun tools/shot.mjs out.png "view=parliament&hour=14"   # screenshot (Playwright; SWIFTSHADER=1 without a GPU)
+cd web && bun check                                    # type-check the viewer (Bun's own tsc, no typescript package)
 ./bv desktop                                           # the desktop app (Electron) -> build/voxelpest-VERSION-ARCH.AppImage
 cd desktop && bun test                                # its scheme's path guard, arguments, link environment
 uv run python scripts/minecraft.py                     # the Minecraft world -> build/minecraft (~5 min, 411 MB)

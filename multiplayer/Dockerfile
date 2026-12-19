@@ -5,7 +5,7 @@
 #
 #   docker build -f multiplayer/Dockerfile -t voxelpest-multiplayer .
 #   docker run --rm -p 8787:8787 -e ALLOWED_ORIGINS=https://map.side-quest.bar voxelpest-multiplayer
-ARG BUN_VERSION=1.4
+ARG BUN_VERSION=1.5
 
 # the bundle is plain JavaScript, so it is made once on the builder's own platform for every target platform
 FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION}-alpine AS build

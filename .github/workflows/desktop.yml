@@ -39,7 +39,7 @@ jobs:
           node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.x
+          bun-version: 1.5.x
 
       - name: The tag is the version
         if: github.ref_type == 'tag'

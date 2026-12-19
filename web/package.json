@@ -5,10 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "bun check && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit",
-    "shot": "node tools/shot.mjs",
+    "shot": "bun tools/shot.mjs",
     "test": "bun test"
   },
   "dependencies": {
@@ -16,7 +15,6 @@
   },
   "devDependencies": {
     "@types/three": "^0.186.0",
-    "typescript": "^7.0.2",
     "vite": "^8.3.4"
   }
 }
