@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-19
+
+### Added
+
+- VR: a Meta Quest app for the Meta Horizon Store, which opens straight into the headset (built with `./bv quest`).
+- VR: in the settings, VR: detail (low, medium, high: how far the city goes and how fine it stays), VR: shadows, and
+  VR: frame rate on the wrist.
+- Viewer: on the big map, the name of the place under a controller's cross; the controller hints are more compact,
+  and Settings > Controller hints (or `?hints=0`) hides them.
+
+### Changed
+
+- VR: much lighter on a standalone headset such as the Quest: the city ends in fog a few kilometres away (further when
+  flying or looking down from high over the map), the map on the table draws only what you can see, tiles change
+  their detail without dissolving, the headset gets more memory for tiles, there are no shadows unless asked for, and
+  it asks for 72 frames a second. Measured in an emulated Quest, a frame now draws a third to a half of what it did.
+- Multiplayer: a fault with one visitor's connection no longer ends everybody's, and visitors are told when the
+  server goes down for a restart, so they reconnect.
+
+### Security
+
+- Viewer: Vite 8.4.4, for its dev server's remote code execution advisory; three.js r187.
+- Desktop app: Electron 45.8.2; the build tools' vulnerable tar, cross-spawn, semver and minimatch patched.
+- Phone app: Capacitor 9.2, and a patched tar in its build tools.
+
 ## [1.3.1] - 2026-12-17
 
 ### Added
@@ -278,7 +303,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release.
 - Version numbers on the about page.
 
-[Unreleased]: https://github.com/SideQuestBar/voxelpest/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/SideQuestBar/voxelpest/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/SideQuestBar/voxelpest/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/SideQuestBar/voxelpest/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/SideQuestBar/voxelpest/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/SideQuestBar/voxelpest/compare/v1.1.1...v1.2.0

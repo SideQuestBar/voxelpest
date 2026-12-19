@@ -1,7 +1,7 @@
 {
   "name": "voxelpest-quest",
   "private": true,
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Budapest in voxels for Meta Quest: the website as an immersive PWA for the Meta Horizon Store (Bubblewrap)",
   "type": "module",
   "devDependencies": {
