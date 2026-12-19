@@ -7,6 +7,7 @@ import { storage } from './util';
 
 export type Instruments = 'all' | 'basic' | 'off';
 export type MapTone = 'auto' | 'light' | 'dark';
+export type VrDetail = 'low' | 'medium' | 'high';
 
 export interface Settings {
   minimap: boolean;
@@ -23,12 +24,15 @@ export interface Settings {
   vrSeat: boolean;           // VR: from the seat (and the drone's camera)
   snapTurn: boolean;         // VR: the right stick turns in steps
   vignette: boolean;         // VR: the view narrows while the world turns or speeds up
+  vrDetail: VrDetail;        // VR: how far the city goes and how fine it stays (vrtune.ts)
+  vrShadows: boolean;        // VR: the sun's shadows (a standalone headset keeps its frame rate better without)
+  vrStats: boolean;          // VR: frames a second, the slowest frame and what is drawn, on the wrist
   others: boolean;           // other people: seen, and seeing this visitor (net/multiplayer.ts)
   hints: boolean;            // with a controller: what its buttons do, in the bottom right corner (ui/padhints.ts)
 }
 
 const KEY = 'voxelpest-settings';
-const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', assist: true, sound: true, invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, others: true, hints: true };
+const DEFAULTS: Settings = { minimap: true, northUp: false, mapTone: 'auto', names: true, speed: true, instruments: 'all', assist: true, sound: true, invert: false, seat: false, droneCam: true, vrSeat: true, snapTurn: true, vignette: true, vrDetail: 'medium', vrShadows: false, vrStats: false, others: true, hints: true };
 // the settings the address can give, as ?key=1 / 0 (true, on / false, off): a desktop app's argument is one too
 const QUERY: (keyof Settings)[] = ['hints'];
 
@@ -41,6 +45,7 @@ function load(): Settings {
     }
     if (!['all', 'basic', 'off'].includes(out.instruments)) out.instruments = 'all';
     if (!['auto', 'light', 'dark'].includes(out.mapTone)) out.mapTone = 'auto';
+    if (!['low', 'medium', 'high'].includes(out.vrDetail)) out.vrDetail = 'medium';
   } catch { /* a broken note: the defaults */ }
   return out;
 }

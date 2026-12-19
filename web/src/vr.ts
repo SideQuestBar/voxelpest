@@ -29,6 +29,7 @@ import { settings } from './settings';
 import { T } from './i18n';
 import { clamp, smoothstep, wrapPi } from './util';
 import { Giant, type Hand } from './vrmap';
+import type { VrTune } from './vrtune';
 
 export type VrMode = 'map' | 'walk' | 'drive' | 'fly';
 
@@ -43,6 +44,8 @@ export interface VrWorld {
   clock(): string;
   land(x: number, z: number, heading: number): void;    // down to the street there, on foot
   menu: VrMenuHost;
+  tune: VrTune;
+  drawn(): string;                                      // what the last frame drew, for the wrist (setting vrStats)
 }
 
 const UP = new THREE.Vector3(0, 1, 0), BACK = -Math.PI / 2;   // a camera looks down its -z, headings count from +x
@@ -53,9 +56,14 @@ export class VR {
   on = false;
   busy = false;              // somewhere else is being made ready: dark meanwhile
   readonly rig = new THREE.Group();
-  readonly camera = new THREE.PerspectiveCamera(70, 1, 0.08, 45000);   // the headset's (three.js fills in the eyes)
+  readonly camera = new THREE.PerspectiveCamera(70, 1, 0.1, 45000);    // the headset's (three.js fills in the eyes)
   readonly eye = new THREE.PerspectiveCamera(90, 1, 0.1, 45000);       // where the head is in the world: for the tiles, the weather
   viewH = 1600;              // an eye's height in pixels
+  reach = 0;                 // how far the tiles go (main.ts, vrtune.ts): the far plane follows, for depth precision
+  private readonly perf = { n: 0, t: 0, worst: 0, fps: 0, ms: 0 };   // frames a second and the slowest, for the wrist
+  private readonly frusta = [new THREE.Frustum(), new THREE.Frustum()];
+  private readonly pm = new THREE.Matrix4();
+  private readonly vm = new THREE.Matrix4();
   readonly menu: VrMenu;
   readonly giant: Giant;
   readonly hands: Hand[] = [];
@@ -86,6 +94,7 @@ export class VR {
   onChange: ((on: boolean) => void) | null = null;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, private readonly input: Input, private readonly w: VrWorld) {
+    this.camera.near = w.tune.near;
     this.rig.add(this.camera);
     scene.add(this.rig);
     this.menu = new VrMenu(w.menu);
@@ -181,7 +190,11 @@ export class VR {
       const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       this.renderer.xr.setReferenceSpaceType('local-floor');
       this.renderer.xr.setFoveation(1);   // the rim of the view at a lower resolution: a headset's chip needs it
+      this.renderer.xr.setFramebufferScaleFactor(this.w.tune.scale);
       await this.renderer.xr.setSession(session);
+      // a steady 72 rather than the headset's 90 or 120 the city can't keep up with
+      const hz = this.w.tune.hz, s = session as XRSession & { supportedFrameRates?: Float32Array; updateTargetFrameRate?(r: number): Promise<void> };
+      if (hz && s.supportedFrameRates?.includes(hz)) s.updateTargetFrameRate?.(hz).catch(() => {});
       this.session = session;
       this.input.xr = session;
       session.addEventListener('end', () => this.ended());
@@ -304,7 +317,8 @@ export class VR {
       if (spot?.view) { const v = this.w.views[spot.view]; if (v) this.view(v.pos, v.target); }
       if (this.input.pressed(0) && this.giant.aimed) this.w.land(this.giant.aimed.x, this.giant.aimed.z, this.lookHeading());
       if (this.input.pressed(1)) { const v = this.w.views.overview; if (v) this.view(v.pos, v.target); }
-      this.camera.far = Math.max(400, 45000 / this.scale);
+      // in the room's metres: as far as the tiles reach, else the whole map from anywhere over it
+      this.camera.far = this.reach > 0 ? Math.max(5, (this.reach * 1.2) / this.scale) : Math.max(400, 20000 / this.scale);
     }
   }
 
@@ -390,7 +404,11 @@ export class VR {
       if (dt > 0) moving = Math.abs(speed - this.lastSpeed) / dt / 14;
       this.lastSpeed = speed;
     }
-    if (mode !== 'map') this.camera.far = 45000;
+    if (mode !== 'map') this.camera.far = this.reach > 0 ? this.reach * 1.2 : 45000;
+    // frames a second and the slowest frame, over half-second spans
+    const pf = this.perf;
+    pf.n++; pf.t += dt; pf.worst = Math.max(pf.worst, dt);
+    if (pf.t >= 0.5) { pf.fps = pf.n / pf.t; pf.ms = pf.worst * 1000; pf.n = 0; pf.t = 0; pf.worst = 0; }
     for (const [key, m] of Object.entries(this.dials)) m.visible = key === dial && !this.menu.open && (key !== 'board' || settings.instruments !== 'off') && (key !== 'speed' || settings.speed);
     // in a seat the hands are on the wheel already
     for (const m of this.stubs) m.visible = this.menu.open || dial !== null || mode === 'map' || mode === 'walk';
@@ -410,6 +428,21 @@ export class VR {
     (this.shade.material as THREE.ShaderMaterial).uniforms.uOpen.value = THREE.MathUtils.lerp(1.5 - 0.95 * this.narrow, -0.3, smoothstep(0, 1, this.dark));
     rig.updateMatrixWorld(true);
     this.board(mode);
+  }
+
+  // each eye's frustum as it was in the last frame, a little wider (the head turns meanwhile), for culling the tiles
+  // ourselves (tiles.ts, cullTo); null before the first frame
+  eyeFrusta(): THREE.Frustum[] | null {
+    const cams = this.renderer.xr.getCamera().cameras;
+    if (cams.length < 2) return null;
+    for (let i = 0; i < 2; i++) {
+      const c = cams[i];
+      this.pm.copy(c.projectionMatrix);
+      const e = this.pm.elements;
+      e[0] *= 0.85; e[5] *= 0.85;   // about 10 degrees wider
+      this.frusta[i].setFromProjectionMatrix(this.pm.multiply(this.vm.copy(c.matrixWorld).invert()));
+    }
+    return this.frusta;
   }
 
   // after the picture is drawn: where the head was in the world, for the tiles' level of detail and the weather
@@ -452,7 +485,15 @@ export class VR {
     g.fillText(this.w.clock(), W / 2, 268, W - 16);
     g.font = '500 17px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,.8)';
     const lines = mode === 'map' ? t.vrMap : mode === 'walk' ? t.vrWalk : mode === 'drive' ? t.vrDrive : t.vrFly;
-    lines.split(' · ').slice(0, 5).forEach((l, i) => g.fillText(l, W / 2, 294 + i * 19, W - 16));
+    lines.split(' · ').slice(0, settings.vrStats ? 3 : 5).forEach((l, i) => g.fillText(l, W / 2, 294 + i * 19, W - 16));
+    if (settings.vrStats) {
+      const pf = this.perf;
+      g.font = '600 17px ui-monospace, monospace';
+      g.fillStyle = pf.fps >= 68 ? '#8fe388' : pf.fps >= 50 ? '#ffc948' : '#ff7a6b';
+      g.fillText(`${pf.fps.toFixed(0)} fps · worst ${pf.ms.toFixed(0)} ms`, W / 2, 354, W - 16);
+      g.fillStyle = 'rgba(255,255,255,.8)';
+      g.fillText(this.w.drawn(), W / 2, 373, W - 16);
+    }
     b.tex.needsUpdate = true;
   }
 }

@@ -44,7 +44,7 @@ import { Tutorial } from './ui/tutorial';
 import { FlyHud, NAME as AIR_NAME } from './ui/flyhud';
 import { AIRCRAFT, type AircraftKind } from './controls/aircraft';
 import { KINDS as VEHICLES, type VehicleKind } from './controls/vehicles';
-import { onSetting, setSetting, settings, type Instruments, type MapTone, type Settings } from './settings';
+import { onSetting, setSetting, settings, type Instruments, type MapTone, type Settings, type VrDetail } from './settings';
 import { VR } from './vr';
 import { Multiplayer, multiplayerUrl, type Me } from './net/multiplayer';
 import { Players } from './ui/players';
@@ -57,6 +57,7 @@ import { MapSheet, type Spot } from './ui/mapsheet';
 import { Ui, type Mode } from './ui/ui';
 import { NAME as VEHICLE_NAME, VehiclePicker } from './ui/vehicles';
 import { $, clamp, isTouch } from './util';
+import { reachFor, setDetail, vrTune } from './vrtune';
 import './style.css';
 
 declare global {
@@ -100,6 +101,9 @@ const lite = startLite(qs, isTouch());
 // a headset's own browser runs on a phone's chip, and draws everything twice: the phones' lighter picture there too
 const headset = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
 const light = isTouch() || lite.level > 0 || headset;
+// what VR draws: far less in a standalone headset (vrtune.ts; ?vrreach=, ?vrbudget= ... to try others on it)
+const vrtune = vrTune(qs, headset);
+setDetail(vrtune, settings.vrDetail);
 renderer.setPixelRatio(Math.min(devicePixelRatio, +(qs.get('dpr') ?? (light ? lite.dpr : 2))));
 renderer.setSize(vw, vh, false);
 const shadowSize = +(qs.get('shadow') ?? (light ? lite.shadow : 4096));
@@ -252,6 +256,7 @@ function stepHour(d: number) {
 const flip = (key: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings], label: () => string, show?: () => boolean): MenuRow =>
   ({ label, on: () => settings[key], press: () => setSetting(key, !settings[key]), show });
 const INSTR: Instruments[] = ['all', 'basic', 'off'], TONES: MapTone[] = ['auto', 'light', 'dark'];
+const DETAILS: VrDetail[] = ['low', 'medium', 'high'];
 function reNick() { if (net) { net.rename(); ui.setNick(net.name, net.colour); } }
 const settingRows: MenuRow[] = [
   { label: () => T().language, value: () => (lang() === 'hu' ? 'Magyar' : 'English'), step: () => setLang(lang() === 'hu' ? 'en' : 'hu') },
@@ -275,6 +280,10 @@ const settingRows: MenuRow[] = [
   { label: () => T().setNick, value: () => net?.name ?? '', press: reNick, step: reNick, show: () => !!net && settings.others },
   flip('snapTurn', () => T().setSnap, () => vr.supported),
   flip('vignette', () => T().setVignette, () => vr.supported),
+  { label: () => T().setVrDetail, value: () => T().detail[settings.vrDetail], show: () => vr.supported,
+    step: (d) => setSetting('vrDetail', DETAILS[(DETAILS.indexOf(settings.vrDetail) + d + DETAILS.length) % DETAILS.length]) },
+  flip('vrShadows', () => T().setVrShadows, () => vr.supported),
+  flip('vrStats', () => T().setVrStats, () => vr.supported),
 ];
 const menu = new Menu(desktop, fs, {
   places: () => ui.placeKeys().map((k) => [k, viewName(meta.views[k])]),
@@ -372,6 +381,8 @@ viewText();
 const vr = new VR(renderer, scene, input, {
   walker, car, flyer, dash, ground: groundAt, bounds: [0, 0, meta.W * meta.vox, meta.D * meta.vox], minimap: minimap.canvas, kmh: () => car.kmh,
   labels: meta.labels, views: meta.views, clock: () => `${dayName(day)} · ${clock(hour)}`,
+  tune: vrtune,
+  drawn: () => `${(renderer.info.render.triangles / 1e6).toFixed(1)} M tris · ${renderer.info.render.calls} draws · ${Math.round(tiles.bytes / 1e6)} MB`,
   land: (x, z, heading) => { void setMode('walk', { x, z, heading }); },
   menu: {
     places: () => ui.placeKeys().map((k) => [k, viewName(meta.views[k])]),
@@ -400,13 +411,39 @@ onSetting(soundText);
 onLang(soundText);
 soundText();
 const vrBtn = $<HTMLButtonElement>('#vr-btn');
-let errWas = 0;
+// the sun's shadows in the headset only when asked (settings.vrShadows): another pass over the city, every frame
+// while driving or flying. Turning them off or on changes the light count, and three.js recompiles every program: so
+// only at the way in and out, while the headset is dark, and when the setting changes.
+const vrShadows = () => {
+  const cast = shadowSize > 0 && (!vr.on || settings.vrShadows);
+  if (sky.sun.castShadow !== cast) { sky.sun.castShadow = cast; renderer.shadowMap.needsUpdate = true; }
+};
+onSetting((s, key) => {
+  if (key === 'vrShadows') vrShadows();
+  if (key === 'vrDetail') { setDetail(vrtune, s.vrDetail); if (vr.on) { tiles.err = vrtune.err; tiles.tight = 1; } }
+});
+let screenTiles: { err: number; budget: number } | null = null;
 vr.onChange = (on) => {
   vrBtn.hidden = !vr.supported;
   vrBtn.classList.toggle('on', on);
   minimap.forced = on;
-  // two pictures a frame: a little coarser while in the headset
-  if (on) { errWas = tiles.err; tiles.err = Math.max(tiles.err, 2.9) * 1.25; } else if (errWas) { tiles.err = errWas; errWas = 0; fit(); }
+  // two pictures a frame: the headset's own level of detail and memory for tiles (vrtune.ts), and tiles swap level
+  // rather than dissolve
+  if (on && !screenTiles) {
+    screenTiles = { err: tiles.err, budget: tiles.budget };
+    tiles.err = vrtune.err;
+    if (vrtune.budget > 0) tiles.budget = vrtune.budget;
+    tiles.tight = 1;
+  } else if (!on && screenTiles) {
+    tiles.err = screenTiles.err; tiles.budget = screenTiles.budget; tiles.tight = 1; screenTiles = null;
+    tiles.reach = 0;
+    fit();
+  }
+  tiles.setDissolve(!on || vrtune.fade);
+  vrShadows();
+  // every program the scene will want, now while the headset is dark: a first exhaust puff or vehicle compiled in the
+  // middle of a ride was a freeze on a headset's chip (the shadows' change recompiles them all anyway)
+  if (on) renderer.compileAsync(scene, camera).catch(() => {});
   if (on) { walker.unlock(); menu.close(); tutorial.close(); bigmap.close(); }
   track('vr', { on });
 };
@@ -905,11 +942,18 @@ function frame(now: number) {
   minimap.update(mini, net?.active ? net.peers.dots(dots) : undefined);
   bigmap.update();
   if (vr.on ? mode === 'drive' || mode === 'fly' : (mode === 'drive' && car.first) || (mode === 'fly' && flyer.first && flyer.kind !== 'drone')) dash.update(now, mode === 'drive' ? 'drive' : 'fly');
-  tiles.setCull(!(vr.on && vr.rig.scale.x > 1.01));
+  // a headset: tiles only so far (flying, further the higher), and with the city on a table, culled per eye
+  const giant = vr.on && vr.rig.scale.x > 1.01;
+  const over = mode === 'fly' ? flyer.pos.y - groundAt(flyer.pos.x, flyer.pos.z) : mode === 'map' ? vr.eye.position.y - groundAt(vr.eye.position.x, vr.eye.position.z) : 0;
+  tiles.reach = vr.reach = vr.on ? reachFor(vrtune, mode, over) : 0;
+  tiles.setCull(!giant);
   tiles.update(view, vr.on ? vr.viewH : vh);
+  tiles.cullTo(giant && vrtune.cull ? vr.eyeFrusta() : null);
   if (live.on) liveClock();
   weather.update(dt, view, vw, vh, renderer.getPixelRatio(), sky.night, look);
   sky.set(hour, weather.levels, renderer);
+  // where the tiles end, the fog has closed in
+  if (tiles.reach > 0) { const f = scene.fog as THREE.FogExp2; f.density = Math.max(f.density, 1.7 / tiles.reach); }
   const still = mode === 'map' || mode === 'walk';  // nothing that casts a shadow moves
   let moved = sky.follow(focus, radius, still);
   if (+sky.sun.visible !== sunUp) { sunUp = +sky.sun.visible; moved = true; tiles.warm(renderer, camera, scene); }
@@ -974,7 +1018,7 @@ function draw() {
 }
 
 window.__three = {
-  renderer, scene, camera, tiles, world, sky, car, walker, vehicles, flyer, flyHud, vr, relief, minimap, settings, setSetting,
+  renderer, scene, camera, tiles, world, sky, car, walker, vehicles, flyer, flyHud, vr, vrtune, relief, minimap, settings, setSetting,
   lod: { get loading() { return tiles.loading; }, get shown() { return tiles.shown; }, update: () => tiles.update(camera, vh, true) },
   render: draw,
   setMode, goBar, frame, bigmap, map, tutorial, menu, streetSpot, groundLoaded, look, net, profile,

@@ -41,7 +41,11 @@ export class Tiles {
   // Over it, tiles nobody shows go at once and the detail falls off sooner with distance (`tight` scales `err`).
   budget = Infinity;
   bytes = 0;
-  private tight = 1;
+  tight = 1;
+  // a headset (vrtune.ts): no tiles further than this from the camera (metres; 0: the whole map), and tiles changing
+  // level swap at once rather than dissolve (the dissolve's screen-space pattern differs between the eyes)
+  reach = 0;
+  private dissolving = true;
   loading = 0;
   shown = 0;
   changed = 0;                             // counts every change in what is drawn (main.ts: the shadow map is redrawn)
@@ -65,6 +69,32 @@ export class Tiles {
     if (on === this.cull) return;
     this.cull = on;
     for (const m of this.group.children) m.frustumCulled = on;
+  }
+
+  // Then they are culled here, against each eye's own frustum: a tile no eye sees is put on no layer, which no camera
+  // draws (the shadow camera neither: a headset has no shadows unless asked). null: every tile on its layer again.
+  private culled = false;
+  private readonly wbox = new THREE.Box3();
+  cullTo(frusta: THREE.Frustum[] | null) {
+    if (!frusta && !this.culled) return;
+    this.culled = !!frusta;
+    for (const o of this.group.children) {
+      const m = o as THREE.Mesh;
+      let on = true;
+      if (frusta && m.visible) {
+        this.wbox.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+        on = frusta.some((f) => f.intersectsBox(this.wbox));
+      }
+      m.layers.mask = on ? 1 : 0;
+    }
+  }
+
+  setDissolve(on: boolean) {
+    if (on === this.dissolving) return;
+    this.dissolving = on;
+    if (on) return;
+    for (const t of this.fading.keys()) { this.solid(t.mesh!); t.mesh!.visible = false; this.changed++; }
+    this.fading.clear();
   }
   private readonly box = new THREE.Box3();
   private readonly mtx = new THREE.Matrix4();
@@ -157,6 +187,7 @@ export class Tiles {
     const visit = (s: number, tx: number, ty: number): Tile[] | null => {
       const t = this.get(s, tx, ty), b = this.bounds(s, tx, ty);
       const dist = Math.max(b.distanceToPoint(cam), 1), seen = this.frustum.intersectsBox(b);
+      if (this.reach > 0 && dist > this.reach) return [];   // beyond the reach: nothing, and nothing asked for
       const near = f.r > 0 && b.distanceToPoint(focusAt) < f.r;
       this.want(t, (seen ? 1e6 : 0) - dist + (near && s === fine ? 1e8 : 0) - s, now);
       if (t.state !== 'ready') { loading++; return null; }
@@ -200,7 +231,7 @@ export class Tiles {
       if (this.fading.delete(t)) { this.solid(m); this.changed++; }
       if (!m.visible) this.changed++;
       m.visible = true;
-    } else if (m.visible && this.fadeMats.length && !this.fading.has(t)) {
+    } else if (m.visible && this.fadeMats.length && this.dissolving && !this.fading.has(t)) {
       this.fading.set(t, now);
       m.renderOrder = 1;
       m.castShadow = false;
