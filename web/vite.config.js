@@ -110,7 +110,7 @@ function writeOffline(out, v) {
   for (const d of readdirSync(out, { recursive: true, withFileTypes: true })) {
     if (!d.isFile()) continue;
     const rel = join(d.parentPath, d.name).slice(out.length + 1).split('\\').join('/');
-    if (skip.has(rel) || rel.startsWith('voxelpest-data.tar.gz')) continue;
+    if (skip.has(rel) || rel.startsWith('voxelpest-data.tar.gz') || rel.startsWith('.well-known/')) continue;
     bytes += statSync(join(d.parentPath, d.name)).size;
     if (rel.startsWith('data/tiles/')) data.push(`${rel}?v=${encodeURIComponent(v)}`);
     else if (rel.startsWith('data/')) data.push(rel);

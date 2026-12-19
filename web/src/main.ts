@@ -444,6 +444,7 @@ vr.onChange = (on) => {
   // every program the scene will want, now while the headset is dark: a first exhaust puff or vehicle compiled in the
   // middle of a ride was a freeze on a headset's chip (the shadows' change recompiles them all anyway)
   if (on) renderer.compileAsync(scene, camera).catch(() => {});
+  else questStart();
   if (on) { walker.unlock(); menu.close(); tutorial.close(); bigmap.close(); }
   track('vr', { on });
 };
@@ -452,6 +453,27 @@ async function toggleVr() {
   return vr.enter(camera.position, map.ctl.target);
 }
 vrBtn.onclick = () => { void toggleVr().then((ok) => { if (!ok) ui.toast(T().vrRefused); }); };
+// The Quest app (quest/: the site as an immersive PWA in the Meta Horizon Store) opens it at ?quest=1: straight into
+// the headset. The tap on the app's icon is the user activation requestSession needs, if it is still fresh once
+// WebXR says it is there; else the next click or key.
+const questApp = qs.has('quest');
+let questTried = false;
+function questStart() {
+  if (!questApp || questTried || !vr.supported || vr.on) return;
+  questTried = true;
+  void toggleVr().then((ok) => {
+    if (ok) return;
+    ui.toast(T().vrClickToEnter);
+    const once = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key === 'Escape') return;
+      removeEventListener('click', once, true);
+      removeEventListener('keydown', once, true);
+      if (!vr.on) void toggleVr().then((ok2) => { if (!ok2) ui.toast(T().vrRefused); });
+    };
+    addEventListener('click', once, true);
+    addEventListener('keydown', once, true);
+  });
+}
 
 // ---------------------------------------------------------------- other people (net/multiplayer.ts)
 // Whoever walks, drives or flies is seen by the others near them, and everybody is counted in the bar's chip. Only with
@@ -887,7 +909,7 @@ function frame(now: number) {
   if (menu.open) input.mute();
   // and the game stands still behind it: nobody walks, drives or flies on (the picture, the sky and the weather go on)
   const paused = vr.on ? vr.menu.open : menu.open || bigmap.open;
-  vr.busy = switching;
+  vr.busy = switching || !shown;   // dark while a mode loads, and in the Quest app until the city is in
   let focus: THREE.Vector3, radius: number;
   vr.steer(dt, mode);
   if (mode === 'map' && vr.on) {
@@ -996,7 +1018,7 @@ function frame(now: number) {
       track('crash', { level: lite.level, mode: lite.crashed.mode, mb: Math.min(lite.crashed.mb, 1000), secs: Math.min(lite.crashed.secs, 1000), tiles: lite.crashed.tiles });
       if (lite.level > 0) ui.toast(T().lighter);
     }
-    track('start', { lang: lang(), input: isTouch() ? 'touch' : 'mouse', app: !!desktop || mobileApp, mode });
+    track('start', { lang: lang(), input: isTouch() ? 'touch' : 'mouse', app: !!desktop || mobileApp || questApp, mode });
     net?.set(settings.others);   // the others, once the city is up
     onLang((l) => track('lang', { lang: l }));
     const m = qs.get('mode'), v = meta.views[qs.get('view') ?? ''];

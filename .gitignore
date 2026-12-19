@@ -19,3 +19,6 @@ desktop/target/
 
 # the phone app: Capacitor's copies of the site are made by ./bv mobile
 mobile/node_modules
+
+# the Quest app: its Bubblewrap install (the Android project it makes goes to build/quest)
+quest/node_modules

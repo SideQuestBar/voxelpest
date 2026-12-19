@@ -45,6 +45,7 @@ After changing the map:
 ./bv publish-minecraft   # publish the Minecraft server   (~/.config/voxelpest/minecraft.env)
 ./bv publish-multiplayer # publish the multiplayer server (~/.config/voxelpest/multiplayer.env)
 ./bv desktop             # the viewer as a Linux desktop app: build/voxelpest-VERSION-x86_64.AppImage
+./bv quest build         # the site as a Meta Quest app (Horizon Store): build/voxelpest-quest-VERSION.apk
 ```
 
 The prebuilt tiles come as 19 MB parts (`web/public/voxelpest-data.tar.gz.part-*`), which `./bv unpack` unpacks to
@@ -100,6 +101,7 @@ device in hand.
 ## Documentation
 
 - [mobile/README.md](mobile/README.md): the Android and iOS app (`./bv mobile`)
+- [quest/README.md](quest/README.md): the Meta Quest app for the Horizon Store (`./bv quest`)
 - [docs/viewer.md](docs/viewer.md): the viewer in detail: controls, vehicles, seasons and weather, URL parameters, code layout
 - [docs/data.md](docs/data.md): building the map: sources, build steps, how the data is fused, known limits
 - [docs/landmarks.md](docs/landmarks.md): the hand-built landmarks, their dimensions and photo sources

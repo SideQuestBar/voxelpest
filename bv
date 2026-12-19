@@ -52,6 +52,14 @@ The phone app (the viewer and the whole map in an Android / iOS app, Capacitor: 
   ./bv mobile run           install the last APK on the phone or emulator adb sees, and start it
                             (--no-build after the kind reuses web/dist; settings: ~/.config/voxelpest/mobile.env)
 
+The Quest app (the site as an immersive PWA for the Meta Horizon Store, Bubblewrap: quest/README.md)
+  ./bv quest key            once: the app's signing key, and the site's .well-known/assetlinks.json from it
+  ./bv quest build          the signed APK -> build/voxelpest-quest-VERSION.apk (it opens the published site)
+  ./bv quest install        install the last one on the headset adb sees, and start it
+  ./bv quest upload [CHANNEL]
+                            upload it to the Horizon Store's release channel (default ALPHA; ovr-platform-util)
+                            (settings: ~/.config/voxelpest/quest.env)
+
 The Minecraft server
   ./bv minecraft            the world from the map data -> build/minecraft (~3 min); the plugin too if its sources changed
   ./bv plugin               rebuild the plugin (JDK 25 + Maven) -> minecraft/voxelpest.jar
@@ -388,6 +396,152 @@ setup() {
     say "ready: ./bv web for the viewer, ./bv server for the Minecraft server"
 }
 
+# ---------------------------------------------------------------- the Quest app (quest/)
+# The published site wrapped by Meta's Bubblewrap as a trusted web activity in immersive mode: the APK holds no copy
+# of the site, it opens https://HOST/?quest=1 in the headset's browser engine, which goes straight into VR (main.ts,
+# questStart). The site proves the app is its own with /.well-known/assetlinks.json (the key's fingerprint): without
+# it an immersive app doesn't start. quest.env: QUEST_KEYSTORE (default ~/.config/voxelpest/quest.keystore),
+# QUEST_KEY_ALIAS, QUEST_KEYSTORE_PASSWORD, QUEST_KEY_PASSWORD (default the keystore's), QUEST_HOST (default web.env's
+# WEB_DOMAIN, else the manifest's), QUEST_APP_ID and QUEST_APP_SECRET (or QUEST_TOKEN) and QUEST_AGE_GROUP for uploads.
+quest_env() {
+    if [ -f "$CONF_DIR/quest.env" ]; then set -a; . "$CONF_DIR/quest.env"; set +a; fi
+    QUEST_KEYSTORE=${QUEST_KEYSTORE:-$CONF_DIR/quest.keystore}
+    QUEST_KEY_ALIAS=${QUEST_KEY_ALIAS:-voxelpest-quest}
+    if [ -z "${QUEST_HOST:-}" ] && [ -f "$CONF_DIR/web.env" ]; then QUEST_HOST=$(set -a; . "$CONF_DIR/web.env"; echo "${WEB_DOMAIN:-}"); fi
+    # Bubblewrap 1.24 runs Gradle on JDK 17
+    local d
+    for d in "${QUEST_JDK:-}" /usr/lib/jvm/java-17-openjdk /usr/lib/jvm/java-17-* /usr/lib/jvm/temurin-17* /opt/jdk-17*; do
+        if [ -n "$d" ] && [ -x "$d/bin/javac" ]; then QUEST_JDK=$d; break; fi
+    done
+    [ -x "${QUEST_JDK:-/none}/bin/javac" ] || die "A JDK 17 is needed for Bubblewrap (sudo pacman -S jdk17-openjdk), or name one as QUEST_JDK"
+    export QUEST_KEYSTORE QUEST_KEY_ALIAS QUEST_JDK QUEST_HOST="${QUEST_HOST:-}"
+    android_env
+}
+quest_version() { bun -p "require('./quest/package.json').version"; }
+
+# Bubblewrap wants an SDK of its own layout (the command-line tools' bin/ at its root) and build-tools 34.0.0 exactly
+# (zipalign, apksigner): a view of the Android SDK made of links, the two components installed into it if missing
+quest_sdk() {
+    local sdk=$ROOT/build/quest/sdk tools=$ANDROID_HOME/cmdline-tools/latest c d
+    [ -x "$tools/bin/sdkmanager" ] || die "the Android SDK's command-line tools are needed (Android Studio: SDK Manager > SDK Tools)"
+    for c in "build-tools;34.0.0" "platforms;android-34"; do
+        if [ ! -d "$ANDROID_HOME/${c/;//}" ]; then say "Android SDK: $c"; "$tools/bin/sdkmanager" "$c"; fi
+    done
+    mkdir -p "$sdk"
+    for d in bin lib; do ln -sfn "$tools/$d" "$sdk/$d"; done
+    for d in build-tools platforms platform-tools licenses; do ln -sfn "$ANDROID_HOME/$d" "$sdk/$d"; done
+    QUEST_SDK=$sdk
+    export QUEST_SDK
+}
+quest_package() { bun -p "require('./quest/twa-manifest.json').packageId"; }
+
+quest_key() {
+    quest_env
+    if [ ! -f "$QUEST_KEYSTORE" ]; then
+        say "the Quest app's signing key: $QUEST_KEYSTORE (keep it and its passwords: every update must be signed with it)"
+        mkdir -p "$(dirname "$QUEST_KEYSTORE")"
+        local pass=()
+        # the passwords from quest.env when it has them, else keytool asks
+        if [ -n "${QUEST_KEYSTORE_PASSWORD:-}" ]; then
+            export QUEST_KEY_PASSWORD=${QUEST_KEY_PASSWORD:-$QUEST_KEYSTORE_PASSWORD}
+            pass=(-storepass:env QUEST_KEYSTORE_PASSWORD -keypass:env QUEST_KEY_PASSWORD)
+        fi
+        "$QUEST_JDK/bin/keytool" -genkeypair -v -keystore "$QUEST_KEYSTORE" -alias "$QUEST_KEY_ALIAS" "${pass[@]}" \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SideQuest Bar, O=SideQuest Bar, L=Budapest, C=HU"
+    fi
+    local sha
+    if [ -n "${QUEST_KEYSTORE_PASSWORD:-}" ]; then
+        sha=$("$QUEST_JDK/bin/keytool" -list -v -keystore "$QUEST_KEYSTORE" -alias "$QUEST_KEY_ALIAS" -storepass:env QUEST_KEYSTORE_PASSWORD)
+    else
+        sha=$("$QUEST_JDK/bin/keytool" -list -v -keystore "$QUEST_KEYSTORE" -alias "$QUEST_KEY_ALIAS")
+    fi
+    sha=$(printf '%s\n' "$sha" | sed -n 's/^[[:space:]]*SHA256: *//p' | head -1)
+    [ -n "$sha" ] || die "no SHA256 fingerprint in $QUEST_KEYSTORE"
+    mkdir -p web/public/.well-known
+    QUEST_PKG=$(quest_package) QUEST_SHA=$sha bun -e '
+        const links = [{ relation: ["delegate_permission/common.handle_all_urls"],
+          target: { namespace: "android_app", package_name: process.env.QUEST_PKG, sha256_cert_fingerprints: [process.env.QUEST_SHA] } }];
+        await Bun.write("web/public/.well-known/assetlinks.json", JSON.stringify(links, null, 2) + "\n");'
+    say "web/public/.well-known/assetlinks.json: $(quest_package), $sha"
+    echo "  commit it and publish the site (./bv publish-web): the app only starts once the site serves it"
+}
+
+quest_build() {
+    quest_env
+    js_deps quest "Quest app dependencies"
+    [ -f "$QUEST_KEYSTORE" ] || die "no signing key at $QUEST_KEYSTORE: ./bv quest key"
+    local version out=$ROOT/build/quest proj=$ROOT/build/quest/project code
+    version=$(quest_version)
+    code=${VERSION_CODE:-$(echo "$version" | awk -F'[.-]' '{ print $1 * 10000 + $2 * 100 + $3 }')}
+    rm -rf "$proj"
+    mkdir -p "$proj"
+    quest_sdk
+    # this build's manifest: the version, the key, the site
+    QUEST_VERSION=$version QUEST_CODE=$code QUEST_OUT=$out bun -e '
+        const env = process.env, m = await Bun.file("quest/twa-manifest.json").json();
+        m.appVersion = env.QUEST_VERSION; m.appVersionCode = +env.QUEST_CODE;
+        m.signingKey = { path: env.QUEST_KEYSTORE, alias: env.QUEST_KEY_ALIAS };
+        if (env.QUEST_HOST) {
+          const was = m.host;
+          for (const k of ["iconUrl", "maskableIconUrl", "webManifestUrl", "fullScopeUrl"]) if (m[k]) m[k] = m[k].replace(`//${was}/`, `//${env.QUEST_HOST}/`);
+          m.host = env.QUEST_HOST;
+        }
+        await Bun.write(`${env.QUEST_OUT}/twa-manifest.json`, JSON.stringify(m, null, 2));
+        await Bun.write(`${env.QUEST_OUT}/bubblewrap.json`, JSON.stringify({ jdkPath: env.QUEST_JDK, androidSdkPath: env.QUEST_SDK }));'
+    local bw=$ROOT/quest/node_modules/.bin/bubblewrap args
+    args=(--manifest="$out/twa-manifest.json" --directory=. --config="$out/bubblewrap.json")
+    say "Quest app $version ($code): the Android project"
+    (cd "$proj" && JAVA_HOME=$QUEST_JDK "$bw" update "${args[@]}" --skipVersionUpgrade)
+    # what Meta's packaging guide asks of the generated project: target SDK 34 (and compiled against it: the template
+    # has 32 for both), Maven Central rather than JCenter
+    sed -i 's/^\([[:space:]]*\)targetSdkVersion [0-9]*/\1\/\/noinspection ExpiredTargetSdkVersion\n\1targetSdkVersion 34/; s/compileSdkVersion 32$/compileSdkVersion 34/' "$proj/app/build.gradle"
+    sed -i 's/jcenter()/mavenCentral()/' "$proj/build.gradle"
+    grep -q 'targetSdkVersion 34' "$proj/app/build.gradle" || die "could not set the target SDK in $proj/app/build.gradle"
+    say "Quest app: build and sign"
+    (cd "$proj" && JAVA_HOME=$QUEST_JDK BUBBLEWRAP_KEYSTORE_PASSWORD=${QUEST_KEYSTORE_PASSWORD:-} \
+        BUBBLEWRAP_KEY_PASSWORD=${QUEST_KEY_PASSWORD:-${QUEST_KEYSTORE_PASSWORD:-}} "$bw" build "${args[@]}")
+    cp "$proj/app-release-signed.apk" "build/voxelpest-quest-$version.apk"
+    say "Quest app: build/voxelpest-quest-$version.apk ($(du -h "build/voxelpest-quest-$version.apk" | cut -f1))"
+    [ -f web/public/.well-known/assetlinks.json ] || echo "  the site has no .well-known/assetlinks.json yet: ./bv quest key, then publish the site"
+}
+
+quest() {
+    local what=${1:-build}
+    [ $# -gt 0 ] && shift
+    have bun || die "Bun is needed: curl -fsSL https://bun.sh/install | bash"
+    case "$what" in
+        key) quest_key ;;
+        build) quest_build ;;
+        install)
+            quest_env
+            have adb || [ -x "$ANDROID_HOME/platform-tools/adb" ] || die "adb is needed (the Android SDK's platform-tools)"
+            local adb apk
+            adb=$(command -v adb || echo "$ANDROID_HOME/platform-tools/adb")
+            apk=$(ls -t build/voxelpest-quest-*.apk 2>/dev/null | head -1)
+            [ -n "$apk" ] || die "no APK yet: ./bv quest build"
+            say "installing $apk on $("$adb" get-serialno 2>/dev/null || echo 'the headset')"
+            "$adb" install -r "$apk"
+            "$adb" shell monkey -p "$(quest_package)" -c android.intent.category.LAUNCHER 1 >/dev/null
+            ;;
+        upload)
+            quest_env
+            local channel=${1:-ALPHA} apk tool=${OVR_PLATFORM_UTIL:-ovr-platform-util}
+            have "$tool" || die "Meta's ovr-platform-util is needed: https://developers.meta.com/horizon/resources/publish-reference-platform-command-line-utility/ (or name it as OVR_PLATFORM_UTIL)"
+            [ -n "${QUEST_APP_ID:-}" ] || die "QUEST_APP_ID (the app's id from the Developer Dashboard, API tab) in $CONF_DIR/quest.env"
+            [ -n "${QUEST_APP_SECRET:-}${QUEST_TOKEN:-}" ] || die "QUEST_APP_SECRET or QUEST_TOKEN in $CONF_DIR/quest.env"
+            apk="build/voxelpest-quest-$(quest_version).apk"
+            [ -f "$apk" ] || die "no $apk: ./bv quest build"
+            say "uploading $apk to $channel"
+            "$tool" upload-quest-build --app-id "$QUEST_APP_ID" ${QUEST_APP_SECRET:+--app-secret "$QUEST_APP_SECRET"} \
+                ${QUEST_TOKEN:+--token "$QUEST_TOKEN"} --apk "$apk" --channel "$channel" \
+                ${QUEST_AGE_GROUP:+--age-group "$QUEST_AGE_GROUP"} --notes "Budapest in voxels $(quest_version)"
+            # without an age group (TEENS_AND_ADULTS, MIXED_AGES or CHILDREN: the app's declaration) it stays a draft
+            [ -n "${QUEST_AGE_GROUP:-}" ] || echo "  uploaded as a draft: set QUEST_AGE_GROUP in $CONF_DIR/quest.env to release it"
+            ;;
+        *) die "./bv quest [key | build | install | upload [CHANNEL]]" ;;
+    esac
+}
+
 cmd=${1:-help}
 [ $# -gt 0 ] && shift
 case "$cmd" in
@@ -402,6 +556,7 @@ case "$cmd" in
     publish-web) unpack; exec bash scripts/publish_web.sh "$@" ;;
     desktop) desktop "$@" ;;
     mobile) mobile "$@" ;;
+    quest) quest "$@" ;;
     unpack) unpack force ;;
     pack) pack ;;
     map) load_env; say "the map from its sources (downloads are cached in data/raw)"; sh scripts/build_data.sh ;;
