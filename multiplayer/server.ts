@@ -227,6 +227,12 @@ const server = Bun.serve<Client>({
       const id = c.id;
       setTimeout(() => free.push(id), 10_000);
     },
+    // a handler that throws costs that one visitor its connection (it comes back), not everybody theirs: without this
+    // the error would be uncaught and end the process
+    error(err, ws) {
+      console.error(`multiplayer: ${err?.message ?? err}`);
+      ws.close(1011, 'server error');
+    },
   },
 });
 
@@ -239,4 +245,5 @@ setInterval(() => {
 }, 1000);
 
 console.log(`multiplayer: ${tls ? 'wss' : 'ws'}://${server.hostname}:${server.port}` + (ORIGINS.length ? `, for ${ORIGINS.join(', ')}` : ', for any origin'));
-for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { void server.stop(true); process.exit(0); });
+// on the way down every visitor is told 1001 (going away), and the viewer reconnects; stop() resolves once all are closed
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { void server.stop(true).finally(() => process.exit(0)); });
