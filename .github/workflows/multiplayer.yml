@@ -67,9 +67,9 @@ jobs:
       - name: Image name
         run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
@@ -77,7 +77,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
@@ -90,7 +90,7 @@ jobs:
       # Dockerfile.dockerignore keeps it to the two files the image needs. First this machine's platform alone, loaded
       # and tried; then both platforms, pushed (the bundle stage comes from the cache).
       - name: Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: multiplayer/Dockerfile
@@ -113,7 +113,7 @@ jobs:
 
       - name: Push
         if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: multiplayer/Dockerfile
