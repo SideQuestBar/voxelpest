@@ -60,8 +60,9 @@ if [ "${BEDROCK:-true}" = "true" ]; then
     [ -f plugins/Geyser-Spigot/config.yml ] || cp /server/geyser-config.yml plugins/Geyser-Spigot/config.yml
     sed -i 's/^\(\s*auth-type:\).*/\1 floodgate/' plugins/Geyser-Spigot/config.yml
 fi
-# what was written here as root goes to the server's user (the image changes owners only when /data itself isn't its)
-[ "$(id -u)" = 0 ] && chown -R "${UID:-1000}:${GID:-1000}" plugins "$OW" bukkit.yml
+# what was written here as root goes to the server's user (the image changes owners only when /data itself isn't its);
+# all of world, not just $OW: mkdir -p made its parents too, and the server writes world/session.lock
+[ "$(id -u)" = 0 ] && chown -R "${UID:-1000}:${GID:-1000}" plugins world bukkit.yml
 
 # 3. the plugins the image fetches -----------------------------------------------------------------------------------
 # geyser: its newest build (Modrinth only has betas); via*: the newest release for this Minecraft version, else a beta
