@@ -35,8 +35,8 @@ data/               the running server: world, player data, other plugins' setti
 
 1. **DNS**: an A record for `mc.side-quest.bar` pointing to the server's public IP. Bedrock doesn't read SRV records,
    so the plain A record is what both editions use.
-2. **Firewall**: open **25565/tcp** (Java), **19132/tcp** and **19132/udp** (Bedrock needs both) to the internet, in your provider's network firewall (if it
-   has one) and in the machine's own (`ufw allow 25565/tcp`, `ufw allow 19132`). The plugin's status port (8765) is bound to
+2. **Firewall**: open **25565/tcp** (Java), **19132/tcp**, **19132/udp** and **19133/udp** (Bedrock needs all three, below) to the internet, in your provider's network firewall (if it
+   has one) and in the machine's own (`ufw allow 25565/tcp`, `ufw allow 19132`, `ufw allow 19133/udp`). The plugin's status port (8765) is bound to
    127.0.0.1 unless `STATUS_BIND` says otherwise.
 3. **Settings**: `cp minecraft/minecraft.env.example ~/.config/voxelpest/minecraft.env`, then set `MC_HOST` (your
    ssh target, a Tailscale name works), `EULA=true` (you agree to the [Minecraft EULA](https://aka.ms/MinecraftEULA))
@@ -62,7 +62,7 @@ MC_DATA=/srv/voxelpest-minecraft/data       # the running server (default ./data
 
 With `RUN_COMPOSE=false` in your minecraft.env, `./bv publish-minecraft` only uploads (the map, the plugin, `server/`)
 and leaves starting the container to the tool. A new map still restarts the server by itself. The ports are published
-by the container directly (25565/tcp, 19132/tcp, 19132/udp): they need no HTTP proxy and no domain in the tool.
+by the container directly (25565/tcp, 19132/tcp, 19132/udp, 19133/udp): they need no HTTP proxy and no domain in the tool.
 
 ## Updating the map
 
@@ -144,6 +144,11 @@ can change blocks.
 Geyser and Floodgate let Bedrock players in (phones, tablets, Windows) on port 19132 without a Java account. Consoles
 can't add servers without workarounds. All of them are fetched at every start when there's a newer build. A new
 Bedrock release usually needs a new Geyser, so restart the container after one: `docker restart voxelpest-minecraft`.
+
+**Bedrock's ports**: since 26.60 Bedrock clients connect over NetherNet: they find the server over 19132/tcp (try
+`curl http://mc.side-quest.bar:19132/v1/join`) and play over 19133/udp. Older clients and server checkers such as
+mcstatus.io use RakNet on 19132/udp. Geyser answers both (`transport: both`, `webrtc-port: 19133`; `start.sh` sets them at
+every start). With 19133/udp closed the server is listed but joining hangs.
 
 To move to a new Minecraft version: set `MC_VERSION` in minecraft.env, run `uv run python scripts/minecraft_blocks.py
 <version>` (the block colours), bump `paper.version` in `plugin/pom.xml` and `api-version` in `plugin.yml`, then

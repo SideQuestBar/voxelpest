@@ -10,9 +10,10 @@
 #   data/   the running server: Paper, the plugins, world, player data, logs
 #   .env    the settings, written by publish_minecraft.sh from your minecraft.env (read below as ${...})
 #
-# Open to the internet: 25565/tcp (Java), 19132/tcp and 19132/udp (Bedrock: Geyser's NetherNet transport is found
-# over TCP and played over UDP). The plugin's player count (GET /status, CORS open)
-# is published only when STATUS_BIND is set, for a web viewer that asks it directly.
+# Open to the internet: 25565/tcp (Java), 19132/tcp, 19132/udp and 19133/udp (Bedrock: current clients find the
+# server over 19132/tcp and play over 19133/udp, NetherNet; older ones and the server checkers use 19132/udp, RakNet).
+# The plugin's player count (GET /status, CORS open) is published only when STATUS_BIND is set, for a web viewer that
+# asks it directly.
 # Console: docker exec -it voxelpest-minecraft rcon-cli   (or docker attach voxelpest-minecraft; detach Ctrl-P Ctrl-Q)
 
 services:
@@ -61,6 +62,7 @@ services:
       - "25565:25565"
       - "19132:19132/tcp"
       - "19132:19132/udp"
+      - "19133:19133/udp"
       - "${STATUS_BIND:-127.0.0.1}:${STATUS_PORT:-8765}:8765"
     stdin_open: true
     tty: true
